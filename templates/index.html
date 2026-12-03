@@ -1,0 +1,607 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#f7f8fc">
+    <meta name="description" content="StudySync - Your personalised student life workspace">
+
+    <title>StudySync | Your Life, In Sync</title>
+
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('cafe_images', filename='logo.svg') }}">
+</head>
+
+<body>
+
+<div class="app-shell">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+
+        <div class="brand">
+            <img class="brand-logo" src="{{ url_for('cafe_images', filename='logo.svg') }}" alt="StudySync logo">
+            <div>
+                <h2>StudySync</h2>
+                <span>Your life, in sync.</span>
+            </div>
+        </div>
+
+        <div class="sidebar-label">WORKSPACE</div>
+
+        <nav class="navigation">
+            <button class="nav-item active" data-page="dashboard">
+                <span>⌂</span> Overview
+            </button>
+
+            <button class="nav-item" data-page="academic">
+                <span>▤</span> Academic Hub
+            </button>
+
+            <button class="nav-item" data-page="calendar">
+                <span>▦</span> Calendar
+            </button>
+
+            <button class="nav-item" data-page="reminders">
+                <span>◷</span> Reminder Centre
+                <span class="nav-count" id="reminder-count">0</span>
+            </button>
+
+            <button class="nav-item" data-page="pomodoro">
+                <span>◉</span> Focus Studio
+            </button>
+            <a class="nav-item" href="/cafe" style="text-decoration:none"><span>☕</span> Pomodoro Café ↗</a>
+
+            <button class="nav-item" data-page="goals">
+                <span>✧</span> Goals & Skills
+            </button>
+
+            <button class="nav-item" data-page="progress">
+                <span>▥</span> Progress Centre
+            </button>
+
+            <button class="nav-item" data-page="family">
+                <span>♧</span> Family Connect
+            </button>
+
+            <button class="nav-item" data-page="settings">
+                <span>⚙</span> Personalisation
+            </button>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="sidebar-note">
+                <span>✦</span>
+                <p>Small steps count. Keep growing at your own pace.</p>
+            </div>
+
+            <div class="profile">
+                <div class="avatar">S</div>
+                <div>
+                    <strong>My Workspace</strong>
+                    <small>Personal account</small>
+                </div>
+            </div>
+        </div>
+
+    </aside>
+
+    <!-- MAIN -->
+    <main class="main-content">
+
+        <header class="topbar">
+            <button class="mobile-menu" id="mobile-menu">☰</button>
+
+            <div>
+                <p class="eyebrow" id="current-date"></p>
+                <h1 id="page-title">Your overview</h1>
+            </div>
+
+            <div class="top-actions">
+                <button class="icon-button" id="theme-toggle" title="Switch light/dark">☾</button>
+                <button class="icon-button" id="notification-permission" title="Enable notifications">♧</button>
+                <button class="primary-button" id="quick-add">+ New task</button>
+            </div>
+        </header>
+
+        <!-- DASHBOARD -->
+        <section class="page active" id="dashboard">
+
+            <div class="welcome-card">
+                <div>
+                    <span class="welcome-tag">YOUR PERSONAL WORKSPACE</span>
+                    <h2 id="welcome-greeting">Make today count.</h2>
+                    <p>Organise your studies, make time for yourself and keep moving forward.</p>
+                    <button class="welcome-button" data-go="academic">Explore your workspace →</button>
+                </div>
+                <img class="welcome-art" src="{{ url_for('cafe_images', filename='study-anime.png') }}" alt="">
+            </div>
+
+            <div class="section-heading">
+                <div>
+                    <h2>Your snapshot</h2>
+                    <p>A little overview of how things are going.</p>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+                <article class="stat-card">
+                    <span class="stat-icon lavender">▤</span>
+                    <p>Tasks completed</p>
+                    <h2 id="stat-completed">0</h2>
+                    <small>Keep up the momentum</small>
+                </article>
+
+                <article class="stat-card">
+                    <span class="stat-icon blue">◷</span>
+                    <p>Study hours</p>
+                    <h2 id="stat-hours">0h</h2>
+                    <small>Total recorded study time</small>
+                </article>
+
+                <article class="stat-card">
+                    <span class="stat-icon green">✧</span>
+                    <p>Active goals</p>
+                    <h2 id="stat-goals">0</h2>
+                    <small>Your personal growth</small>
+                </article>
+
+                <article class="stat-card">
+                    <span class="stat-icon peach">!</span>
+                    <p>Pending tasks</p>
+                    <h2 id="stat-pending">0</h2>
+                    <small>Things still on your list</small>
+                </article>
+            </div>
+
+            <div class="dashboard-grid">
+
+                <article class="panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h3>Today's priorities</h3>
+                            <p>Your upcoming tasks</p>
+                        </div>
+                        <button class="text-button" data-go="academic">View all</button>
+                    </div>
+                    <div id="dashboard-tasks" class="item-list"></div>
+                </article>
+
+                <article class="panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h3>Upcoming events</h3>
+                            <p>Your schedule at a glance</p>
+                        </div>
+                        <button class="text-button" data-go="calendar">Calendar</button>
+                    </div>
+                    <div id="dashboard-events" class="item-list"></div>
+                </article>
+
+            </div>
+
+            <article class="panel ai-card">
+                <div class="ai-heading">
+                    <div class="ai-symbol">✦</div>
+                    <div>
+                        <h3>Your StudySync AI</h3>
+                        <p>Your personalised planning assistant</p>
+                    </div>
+                </div>
+
+                <p>Let your AI organise your pending work, personal goals and available time.</p>
+
+                <button class="primary-button" id="generate-plan">✦ Create my plan</button>
+
+                <pre id="ai-output" class="ai-output">Your personalised plan will appear here.</pre>
+            </article>
+
+        </section>
+
+        <!-- ACADEMIC HUB -->
+        <section class="page" id="academic">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Academic Hub</h2>
+                    <p>Assignments, quizzes, exams and everything college-related.</p>
+                </div>
+            </div>
+
+            <article class="panel">
+                <h3>Create a task</h3>
+
+                <form id="task-form" class="form-grid">
+
+                    <input name="title" placeholder="Task or assignment name" required>
+
+                    <input name="subject" placeholder="Subject">
+
+                    <select name="category">
+                        <option>Academic</option>
+                        <option>Personal</option>
+                        <option>Extracurricular</option>
+                    </select>
+
+                    <select name="priority">
+                        <option>Medium</option>
+                        <option>High</option>
+                        <option>Low</option>
+                    </select>
+
+                    <label class="full-width">
+                        Deadline
+                        <input name="due_at" type="datetime-local">
+                    </label>
+
+                    <button class="primary-button full-width" type="submit">Add task +</button>
+
+                </form>
+            </article>
+
+            <article class="panel">
+                <div class="panel-heading">
+                    <div>
+                        <h3>All tasks</h3>
+                        <p>Manage your work here.</p>
+                    </div>
+                </div>
+                <div id="all-tasks" class="item-list"></div>
+            </article>
+
+        </section>
+
+        <!-- CALENDAR -->
+        <section class="page" id="calendar">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Your calendar</h2>
+                    <p>Academic, personal and extracurricular events in one place.</p>
+                </div>
+            </div>
+
+            <article class="panel calendar-panel">
+                <div class="calendar-toolbar">
+                    <div>
+                        <h3 id="calendar-month-title">Calendar</h3>
+                        <p class="muted">Select a date to see what is planned.</p>
+                    </div>
+                    <div class="calendar-nav">
+                        <button type="button" class="secondary-button" id="calendar-prev" aria-label="Previous month">‹</button>
+                        <button type="button" class="secondary-button" id="calendar-today">Today</button>
+                        <button type="button" class="secondary-button" id="calendar-next" aria-label="Next month">›</button>
+                    </div>
+                </div>
+                <div id="calendar-grid" class="calendar-grid"></div>
+            </article>
+
+            <article class="panel">
+                <h3>Add an event</h3>
+
+                <form id="event-form" class="form-grid">
+
+                    <input name="title" placeholder="Event name" required>
+
+                    <select name="category">
+                        <option>Academic</option>
+                        <option>Personal</option>
+                        <option>Family</option>
+                        <option>Hobby</option>
+                        <option>Extracurricular</option>
+                    </select>
+
+                    <label>
+                        Starts
+                        <input type="datetime-local" name="start_at" required>
+                    </label>
+
+                    <label>
+                        Ends
+                        <input type="datetime-local" name="end_at">
+                    </label>
+
+                    <input class="full-width" name="description" placeholder="Description (optional)">
+
+                    <button class="primary-button full-width" type="submit">Add to calendar +</button>
+
+                </form>
+            </article>
+
+            <article class="panel">
+                <h3>Upcoming calendar events</h3>
+                <div id="calendar-events" class="item-list"></div>
+            </article>
+
+        </section>
+
+        <!-- REMINDERS -->
+        <section class="page" id="reminders">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Reminder Centre</h2>
+                    <p>Keep track of everything that needs your attention.</p>
+                </div>
+            </div>
+
+            <article class="panel">
+                <h3>Create a reminder</h3>
+
+                <form id="reminder-form" class="form-grid">
+                    <input name="title" placeholder="What should I remind you about?" required>
+
+                    <select name="category">
+                        <option>Academic</option>
+                        <option>Personal</option>
+                        <option>Family</option>
+                        <option>Health</option>
+                        <option>Hobby</option>
+                        <option>General</option>
+                    </select>
+
+                    <label class="full-width">
+                        Remind me at
+                        <input name="remind_at" type="datetime-local" required>
+                    </label>
+
+                    <button class="primary-button full-width" type="submit">Save reminder</button>
+                </form>
+            </article>
+
+            <article class="panel">
+                <h3>Your reminders</h3>
+                <div id="all-reminders" class="item-list"></div>
+            </article>
+
+        </section>
+
+        <!-- POMODORO -->
+        <section class="page" id="pomodoro">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Focus Studio</h2>
+                    <p>Focus deeply, take breaks and give yourself time to recharge.</p>
+                </div>
+            </div>
+
+            <article class="panel timer-panel">
+                <span class="welcome-tag">FOCUS SESSION</span>
+
+                <div class="timer-circle">
+                    <div>
+                        <h1 id="timer-display">25:00</h1>
+                        <p id="timer-label">Ready when you are.</p>
+                    </div>
+                </div>
+
+                <div class="timer-controls">
+                    <button class="primary-button" id="timer-start">Start</button>
+                    <button class="secondary-button" id="timer-reset">Reset</button>
+                </div>
+
+                <div class="timer-modes">
+                    <button class="mode-button active" data-minutes="25" data-label="Focus">Focus · 25m</button>
+                    <button class="mode-button" data-minutes="5" data-label="Short break">Short break · 5m</button>
+                    <button class="mode-button" data-minutes="15" data-label="Long break">Long break · 15m</button>
+                </div>
+
+                <p class="muted center" id="focus-message">Take a break between longer study sessions.</p>
+            </article>
+
+        </section>
+
+        <!-- GOALS -->
+        <section class="page" id="goals">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Goals & Skills</h2>
+                    <p>Make room for everything you want to learn and enjoy.</p>
+                </div>
+            </div>
+
+            <article class="panel">
+                <h3>Create a personal goal</h3>
+
+                <form id="goal-form" class="form-grid">
+                    <input name="title" placeholder="e.g. Learn Python, practise guitar" required>
+
+                    <select name="category">
+                        <option>Skill</option>
+                        <option>Hobby</option>
+                        <option>Personal</option>
+                        <option>Fitness</option>
+                        <option>Reading</option>
+                    </select>
+
+                    <label>
+                        Target milestones
+                        <input name="target" type="number" min="1" value="5">
+                    </label>
+
+                    <button class="primary-button" type="submit">Add goal +</button>
+                </form>
+            </article>
+
+            <article class="panel">
+                <h3>Your goals</h3>
+                <div id="all-goals" class="item-list"></div>
+            </article>
+
+        </section>
+
+        <!-- PROGRESS -->
+        <section class="page" id="progress">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Progress Centre</h2>
+                    <p>Your growth is bigger than your grades.</p>
+                </div>
+            </div>
+
+            <article class="panel progress-panel">
+                <h3>Task completion</h3>
+                <div class="progress-track">
+                    <div id="completion-bar" class="progress-fill"></div>
+                </div>
+                <h2 id="completion-label">0% completed</h2>
+            </article>
+
+            <article class="panel">
+                <h3>Your study activity</h3>
+                <p id="study-total">0 minutes recorded</p>
+                <p class="muted">Study time is recorded when a focus session ends.</p>
+            </article>
+
+            <article class="panel">
+                <h3>Personal growth</h3>
+                <div id="progress-goals" class="item-list"></div>
+            </article>
+
+        </section>
+
+        <!-- FAMILY -->
+        <section class="page" id="family">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Family Connect</h2>
+                    <p>Share selected milestones and events with family.</p>
+                </div>
+            </div>
+
+            <article class="panel">
+                <div class="ai-heading">
+                    <div class="ai-symbol">♡</div>
+                    <div>
+                        <h3>Your privacy comes first</h3>
+                        <p>You choose what information to share.</p>
+                    </div>
+                </div>
+
+                <form id="family-form" class="settings-list">
+
+                    <label class="setting-row">
+                        <span>
+                            <strong>Academic progress</strong>
+                            <small>Allow sharing selected academic progress.</small>
+                        </span>
+                        <input type="checkbox" name="share_academic_progress">
+                    </label>
+
+                    <label class="setting-row">
+                        <span>
+                            <strong>Calendar</strong>
+                            <small>Allow sharing selected calendar events.</small>
+                        </span>
+                        <input type="checkbox" name="share_calendar">
+                    </label>
+
+                    <label class="setting-row">
+                        <span>
+                            <strong>Personal goals</strong>
+                            <small>Allow sharing selected goals and milestones.</small>
+                        </span>
+                        <input type="checkbox" name="share_goals">
+                    </label>
+
+                    <button class="primary-button" type="submit">Save sharing preferences</button>
+                </form>
+
+                <p id="family-message" class="muted"></p>
+                <p class="muted">Family account invitations and secure cross-account sharing require the multi-user authentication stage.</p>
+            </article>
+
+        </section>
+
+        <!-- PERSONALISATION -->
+        <section class="page" id="settings">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Personalisation</h2>
+                    <p>Teach StudySync how you prefer to organise your life.</p>
+                </div>
+            </div>
+
+            <article class="panel">
+                <form id="preferences-form" class="form-grid">
+
+                    <label>
+                        Preferred name
+                        <input name="name" placeholder="What should StudySync call you?">
+                    </label>
+
+                    <label>
+                        Preferred study time
+                        <select name="study_time">
+                            <option>Morning</option>
+                            <option>Afternoon</option>
+                            <option>Evening</option>
+                            <option>Flexible</option>
+                        </select>
+                    </label>
+
+                    <label>
+                        Focus session length
+                        <select name="focus_length">
+                            <option>25 minutes</option>
+                            <option>40 minutes</option>
+                            <option>50 minutes</option>
+                            <option>60 minutes</option>
+                        </select>
+                    </label>
+
+                    <label>
+                        Break preference
+                        <select name="break_length">
+                            <option>5 minutes</option>
+                            <option>10 minutes</option>
+                            <option>15 minutes</option>
+                        </select>
+                    </label>
+
+                    <label class="full-width">
+                        Interests and hobbies
+                        <textarea name="interests" placeholder="Coding, music, reading, art..."></textarea>
+                    </label>
+
+                    <label class="full-width">
+                        Personal goals
+                        <textarea name="personal_goals" placeholder="What would you like to achieve?"></textarea>
+                    </label>
+
+                    <button class="primary-button full-width" type="submit">Save my preferences</button>
+
+                </form>
+            </article>
+
+        </section>
+
+        <footer class="footer">
+            <span>StudySync</span>
+            <span>Organise smarter. Live better. Grow at your own pace.</span>
+        </footer>
+
+    </main>
+</div>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js").catch(console.error));
+}
+</script>
+    <script src="{{ url_for('static', filename='features.js') }}"></script>
+    <script src="{{ url_for('static', filename='music.js') }}"></script>
+</body>
+</html>

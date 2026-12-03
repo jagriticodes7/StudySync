@@ -1,0 +1,17 @@
+{
+  "name": "StudySync - Your Life, In Sync",
+  "short_name": "StudySync",
+  "description": "A student workspace for academics, wellbeing and personal growth.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f2ec",
+  "theme_color": "#4f7d5f",
+  "icons": [
+    {
+      "src": "/assets/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

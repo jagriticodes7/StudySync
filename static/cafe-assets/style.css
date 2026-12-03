@@ -1,0 +1,437 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap');
+
+:root {
+    --cream: #f0f0e9;
+    --paper: #fffef9;
+    --ink: #171717;
+    --muted: #77756e;
+    --coffee: #806047;
+    --lavender: #aaa6ba;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background: var(--cream);
+    color: var(--ink);
+    font-family: 'DM Sans', sans-serif;
+    text-align: center;
+    min-height: 100vh;
+}
+
+button, input, textarea {
+    font: inherit;
+}
+
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 7%;
+}
+
+.brand {
+    font-family: 'Playfair Display', serif;
+    font-size: 23px;
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.exit {
+    color: var(--muted);
+    text-decoration: none;
+}
+
+.screen {
+    display: none;
+    min-height: 80vh;
+    padding: 55px 20px;
+    animation: appear .4s ease;
+}
+
+.screen.active {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+@keyframes appear {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.eyebrow {
+    letter-spacing: 3px;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 22px;
+}
+
+h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(30px, 5vw, 48px);
+    font-weight: 500;
+    margin-bottom: 30px;
+}
+
+.welcome-content {
+    max-width: 550px;
+}
+
+.welcome-content > p:not(.eyebrow) {
+    color: var(--muted);
+    margin: 20px 0;
+}
+
+.cafe-logo {
+    width: min(250px, 70%);
+    height: 180px;
+    object-fit: contain;
+    margin: 15px auto;
+}
+
+button {
+    border: 2px solid var(--ink);
+    background: var(--ink);
+    color: white;
+    padding: 15px 35px;
+    cursor: pointer;
+    border-radius: 5px;
+    font-size: 16px;
+    transition: .2s ease;
+}
+
+button:hover:not(:disabled) {
+    background: var(--coffee);
+    border-color: var(--coffee);
+    transform: translateY(-2px);
+}
+
+button:disabled {
+    opacity: .35;
+    cursor: not-allowed;
+}
+
+.drink-grid {
+    width: min(700px, 100%);
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 30px;
+    margin: 20px auto 35px;
+}
+
+.drink {
+    cursor: pointer;
+    padding: 15px;
+    border: 2px solid transparent;
+    transition: .2s;
+}
+
+.drink:hover {
+    background: #e5e3db;
+}
+
+.drink.selected {
+    border-color: var(--ink);
+    background: #e5e3db;
+}
+
+.drink img {
+    width: 100%;
+    height: 145px;
+    object-fit: contain;
+}
+
+.drink span {
+    display: inline-block;
+    margin-top: 12px;
+    background: white;
+    padding: 9px 18px;
+    font-size: 16px;
+}
+
+.size-list {
+    width: min(450px, 100%);
+    margin: 10px auto 35px;
+}
+
+.size-option {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    background: transparent;
+    color: var(--ink);
+    border: 2px solid transparent;
+    margin: 8px 0;
+}
+
+.size-option.selected {
+    border-color: var(--ink);
+    background: transparent;
+}
+
+.back {
+    margin-top: 28px;
+    color: var(--muted);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.receipt-card {
+    width: min(450px, 95%);
+    background: #e8e6da;
+    padding: 35px 25px;
+    margin: 20px auto 30px;
+    box-shadow: 0 8px 20px #00000012;
+}
+
+.receipt-card > p {
+    letter-spacing: 2px;
+    font-size: 12px;
+    color: var(--muted);
+    margin: 10px 0;
+}
+
+.receipt-card input {
+    width: 100%;
+    padding: 20px 5px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--muted);
+    text-align: center;
+    font-family: 'Playfair Display', serif;
+    font-size: 30px;
+    outline: none;
+}
+
+.receipt-details {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    letter-spacing: 1px;
+    margin: 15px 0;
+}
+
+.sticky-note {
+    background: #fff5b7;
+    width: min(450px, 95%);
+    min-height: 260px;
+    padding: 35px;
+    margin: 15px auto 30px;
+    box-shadow: 0 8px 20px #00000012;
+}
+
+.sticky-note p {
+    letter-spacing: 3px;
+    margin-bottom: 30px;
+}
+
+.sticky-note textarea {
+    width: 100%;
+    min-height: 120px;
+    resize: vertical;
+    border: none;
+    outline: none;
+    background: transparent;
+    text-align: center;
+    font-family: 'Playfair Display', serif;
+    font-size: 25px;
+}
+
+.cafe-scene {
+    width: min(650px, 100%);
+    min-height: 300px;
+    background: #e9e5d9;
+    border: 2px solid var(--ink);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    align-items: center;
+    position: relative;
+    padding: 20px;
+    overflow: hidden;
+}
+
+.scene-caption {
+    font-family: 'Playfair Display', serif;
+    font-size: 18px;
+}
+
+.cafe-scene img {
+    width: min(250px, 65%);
+    height: 200px;
+    object-fit: contain;
+    filter: drop-shadow(0 10px 8px #00000020);
+}
+
+.scene-switch {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+}
+
+.scene-switch button {
+    border-radius: 50%;
+    padding: 10px 17px;
+    background: white;
+    color: black;
+    border: none;
+}
+
+#timerLabel {
+    margin-top: 25px;
+    font-size: 12px;
+    letter-spacing: 3px;
+    color: var(--muted);
+}
+
+#countdown {
+    font-size: clamp(65px, 12vw, 110px);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    margin: 10px 0;
+}
+
+#currentTask {
+    color: var(--muted);
+    margin-bottom: 20px;
+}
+
+.timer-controls {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    margin: 15px;
+}
+
+.timer-controls button {
+    width: 65px;
+    height: 60px;
+    padding: 0;
+    font-size: 23px;
+}
+
+.volume-control {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 15px;
+    margin-top: 20px;
+}
+
+.volume-control input {
+    width: min(250px, 55vw);
+    accent-color: var(--ink);
+}
+
+#timerStatus {
+    color: var(--muted);
+    margin-top: 18px;
+}
+
+.modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #00000075;
+    z-index: 10;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.modal.show {
+    display: flex;
+}
+
+.modal-card {
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    width: min(550px, 100%);
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: 35px 25px;
+    box-shadow: 0 15px 40px #00000030;
+}
+
+.modal-card h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 29px;
+    margin-bottom: 20px;
+}
+
+.modal-card h3 {
+    font-weight: 500;
+    margin: 15px 0;
+}
+
+.modal-card img {
+    width: 120px;
+    height: 100px;
+    object-fit: contain;
+}
+
+.modal-card textarea {
+    display: block;
+    width: 100%;
+    min-height: 100px;
+    padding: 15px;
+    border: 2px solid var(--ink);
+    resize: vertical;
+    margin: 20px 0;
+}
+
+.modal-card button {
+    margin: 8px;
+}
+
+.modal-card .secondary {
+    background: transparent;
+    color: var(--ink);
+}
+
+.history-entry {
+    text-align: left;
+    border-bottom: 1px solid #ddd;
+    padding: 12px 0;
+}
+
+@media (min-width: 700px) {
+    .drink-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+@media (max-width: 480px) {
+    .screen {
+        padding: 35px 15px;
+    }
+
+    .drink-grid {
+        gap: 10px;
+    }
+
+    .drink img {
+        height: 115px;
+    }
+
+    .drink span {
+        font-size: 14px;
+    }
+
+    .cafe-scene {
+        min-height: 260px;
+    }
+}

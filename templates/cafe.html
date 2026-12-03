@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudySync Café ☕</title>
+    <link rel="stylesheet" href="/cafe-assets/style.css">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('cafe_images', filename='logo.svg') }}">
+</head>
+
+<body>
+
+<header class="topbar">
+    <a href="/" class="brand">☕ StudySync Café</a>
+    <a href="/" class="exit">← StudySync</a>
+</header>
+
+<main>
+
+    <!-- WELCOME -->
+    <section id="welcome" class="screen active">
+        <div class="welcome-content">
+            <p class="eyebrow">YOUR LITTLE CORNER OF FOCUS</p>
+            <h1>Welcome to<br>the study café.</h1>
+            <img src="/assets/cafe.png.jfif" class="cafe-logo" alt="Cafe illustration">
+            <p>Take a seat. Pick your drink. Let's get things done.</p>
+            <button onclick="showScreen('drinks')">Enter the café →</button>
+        </div>
+    </section>
+
+    <!-- DRINK SELECTION -->
+    <section id="drinks" class="screen">
+        <p class="eyebrow">THE CAFÉ MENU</p>
+        <h1>What would you like to drink?</h1>
+
+        <div class="drink-grid">
+
+            <div class="drink" data-drink="Americano" onclick="selectDrink(this)">
+                <img src="/assets/americano.png" alt="Americano">
+                <span>Americano</span>
+            </div>
+
+            <div class="drink" data-drink="Matcha" onclick="selectDrink(this)">
+                <img src="/assets/matcha.png" alt="Matcha">
+                <span>Matcha</span>
+            </div>
+
+            <div class="drink" data-drink="Cappuccino" onclick="selectDrink(this)">
+                <img src="/assets/cappuccino.png" alt="Cappuccino">
+                <span>Cappuccino</span>
+            </div>
+
+            <div class="drink" data-drink="Latte" onclick="selectDrink(this)">
+                <img src="/assets/latte.png" alt="Latte">
+                <span>Latte</span>
+            </div>
+
+            <div class="drink" data-drink="Mocha" onclick="selectDrink(this)">
+                <img src="/assets/mocha.png" alt="Mocha">
+                <span>Mocha</span>
+            </div>
+
+            <div class="drink" data-drink="Black tea" onclick="selectDrink(this)">
+                <img src="/assets/black_tea.png" alt="Black tea">
+                <span>Black tea</span>
+            </div>
+
+        </div>
+
+        <button id="drinkNext" disabled onclick="showScreen('sizes')">
+            Choose a drink first
+        </button>
+    </section>
+
+    <!-- SESSION SIZE -->
+    <section id="sizes" class="screen">
+        <p class="eyebrow">YOUR STUDY ORDER</p>
+        <h1>How long are we studying?</h1>
+
+        <div class="size-list">
+            <button class="size-option selected" data-minutes="25">
+                <span>Tall</span><span>25 minutes</span>
+            </button>
+
+            <button class="size-option" data-minutes="45">
+                <span>Grande</span><span>45 minutes</span>
+            </button>
+
+            <button class="size-option" data-minutes="60">
+                <span>Venti</span><span>60 minutes</span>
+            </button>
+
+            <button class="size-option" data-minutes="120">
+                <span>Unlimited</span><span>120 minutes</span>
+            </button>
+        </div>
+
+        <button onclick="showReceipt()">Next →</button>
+        <p class="back" onclick="showScreen('drinks')">← Back</p>
+    </section>
+
+    <!-- RECEIPT -->
+    <section id="receipt" class="screen">
+        <p class="eyebrow">YOUR ORDER</p>
+
+        <div class="receipt-card">
+            <p>DRINK FOR</p>
+            <input id="studentName" type="text" placeholder="Your name">
+            <hr>
+            <div class="receipt-details">
+                <span id="receiptDrink">LATTE</span>
+                <span id="receiptSize">25 MIN</span>
+            </div>
+            <p>STUDYSYNC CAFÉ</p>
+        </div>
+
+        <button onclick="showScreen('intention')">Next →</button>
+        <p class="back" onclick="showScreen('sizes')">← Back</p>
+    </section>
+
+    <!-- STUDY INTENTION -->
+    <section id="intention" class="screen">
+        <p class="eyebrow">BEFORE YOU BEGIN</p>
+        <div class="sticky-note">
+            <p>I WILL...</p>
+            <textarea id="studyTask" placeholder="What are you going to work on?"></textarea>
+        </div>
+
+        <button onclick="startSession()">Start studying ☕</button>
+        <p class="back" onclick="showScreen('receipt')">← Back</p>
+    </section>
+
+    <!-- STUDY TIMER -->
+    <section id="timer" class="screen timer-screen">
+        <p class="eyebrow">YOUR STUDY CORNER</p>
+
+        <div class="cafe-scene">
+            <div class="scene-caption" id="sceneCaption">A little café moment</div>
+
+            <img id="mainCup" src="/assets/latte.png" alt="Your drink">
+
+            <div class="scene-switch">
+                <button onclick="changeScene(-1)">←</button>
+                <button onclick="changeScene(1)">→</button>
+            </div>
+        </div>
+
+        <p id="timerLabel">FOCUS SESSION</p>
+        <div id="countdown">25:00</div>
+
+        <p id="currentTask"></p>
+
+        <div class="timer-controls">
+            <button id="pauseButton" onclick="toggleTimer()">Ⅱ</button>
+            <button onclick="stopSession()">■</button>
+        </div>
+
+        <div class="volume-control">
+            <span>♪</span>
+            <input type="range" id="volume" min="0" max="100" value="50">
+            <span>♫</span>
+        </div>
+
+        <p id="timerStatus">Enjoy your study session.</p>
+    </section>
+
+    <!-- COMPLETION MODAL -->
+    <div id="completionModal" class="modal">
+        <div class="modal-card">
+            <h2>Good job!! ☕</h2>
+            <img id="completedCup" src="/assets/latte.png" alt="Your drink">
+            <h3>Was this the task you completed?</h3>
+            <textarea id="completedTask" placeholder="e.g. drafted outline..."></textarea>
+            <button onclick="completeSession()">Submit</button>
+        </div>
+    </div>
+
+    <!-- NEXT CUPPA MODAL -->
+    <div id="nextModal" class="modal">
+        <div class="modal-card">
+            <h2>Good job!! Next cuppa?</h2>
+            <p>Your next study session is waiting.</p>
+            <button onclick="newSession()">Order another drink →</button>
+            <button class="secondary" onclick="showHistory()">View study history</button>
+            <button class="secondary" onclick="location.href='/'">Back to StudySync</button>
+        </div>
+    </div>
+
+    <!-- HISTORY MODAL -->
+    <div id="historyModal" class="modal">
+        <div class="modal-card">
+            <h2>Your study history</h2>
+            <div id="historyList"></div>
+            <button onclick="closeModal('historyModal')">Close</button>
+        </div>
+    </div>
+
+</main>
+
+<script src="/cafe-assets/timer.js"></script>
+
+    <script src="{{ url_for('static', filename='music.js') }}"></script>
+</body>
+</html>
