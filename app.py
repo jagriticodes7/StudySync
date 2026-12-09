@@ -5,6 +5,7 @@ from flask import Flask, render_template, request, jsonify, send_from_directory
 from flask_sqlalchemy import SQLAlchemy
 from dotenv import load_dotenv
 print("Starting StudySync server...")
+print("Hello from main branch!")
 load_dotenv()
 
 app = Flask(__name__)
