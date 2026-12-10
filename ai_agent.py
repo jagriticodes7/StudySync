@@ -1264,26 +1264,4 @@ def generate_daily_plan(context):
                 return {"plan": txt, "source": "StudySync AI"}
         except Exception as err:
             print("OpenAI daily plan fallback:", err)
-
-    tasks = context.get("pending_tasks") or []
-    goals = context.get("personal_goals") or []
-    schedule_today = context.get("today_schedule") or []
-    lines = ["YOUR STUDYSYNC DAILY PLAN\n"]
-    if schedule_today:
-        lines.append("TODAY'S SCHEDULED BLOCKS")
-        for b in schedule_today:
-            lines.append(f"- {b.get('start_time')}-{b.get('end_time')}: {b.get('subject')} — {b.get('topic')} ({b.get('block_type')})")
-        lines.append("")
-    lines.append("PRIORITY TASKS")
-    if tasks:
-        for t in tasks[:6]:
-            lines.append(f"- {t.get('title')} ({t.get('priority')} priority, {t.get('subject')})")
-    else:
-        lines.append("No pending tasks.")
-    lines.append("\nPERSONAL GOALS & REST")
-    if goals:
-        for g in goals[:4]:
-            lines.append(f"- {g.get('title')} ({g.get('category')})")
-    else:
-        lines.append("- Take mindful breaks, hydrate, and protect rest time.")
-    return {"plan": "\n".join(lines), "source": "StudySync Grounded Planner"}
+##Improvement much needed
