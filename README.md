@@ -31,3 +31,5 @@ A responsive Flask + SQLite student workspace with tasks, deadlines, calendar, r
 ## Pomodoro Café
 
 The Café is preserved as a connected companion experience at `/cafe`. Its drink-selection flow, session timer and session-history screen are included. Completed Café sessions are saved in the same StudySync database and also count toward total study time.
+## New Feature
+This project supports adding and managing tasks.
