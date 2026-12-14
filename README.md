@@ -1,4 +1,4 @@
-# StudySync — Improved Edition
+# StudySync 
 
 A responsive Flask + SQLite student workspace with tasks, deadlines, calendar, reminders, Pomodoro focus sessions, goals, progress, family-sharing preferences and an optional AI planner.
 
