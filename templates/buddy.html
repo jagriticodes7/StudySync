@@ -1,0 +1,23 @@
+{% extends "plus_base.html" %}{% block title %}AI Study Buddy{% endblock %}{% block heading %}AI Study Buddy{% endblock %}
+{% block body %}
+<article class="panel"><p class="muted">Upload a PDF, PowerPoint or Word file. I summarise it and answer questions using only your files.</p>
+<form method="post" action="/buddy/upload" enctype="multipart/form-data">
+  <label class="pl-drop" style="display:block"><b>📚 Choose a file</b><small>PDF · PPTX · DOCX · TXT · images (max 15 MB)</small>
+    <input type="file" name="file" required accept=".pdf,.pptx,.docx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp" style="margin-top:12px"></label>
+  <div class="pl-row">
+    <select name="kind"><option value="notes">My notes / slides</option><option value="handout">My course handout</option></select>
+    <input name="subject" list="subs" placeholder="Subject (optional)"><datalist id="subs">{% for s in subjects %}<option value="{{ s }}">{% endfor %}</datalist>
+    <button class="primary-button">Summarise ✨</button></div></form></article>
+
+<article class="panel"><h3>Ask your files</h3>
+<form method="post" action="/buddy/ask" class="pl-ask"><input name="q" value="{{ question or '' }}" placeholder="e.g. What is covered in unit 2?" required><button class="primary-button">Ask</button></form>
+{% if answer %}<div class="pl-card pl-ans">{{ answer }}</div>{% endif %}</article>
+
+<h3 style="margin:22px 0 4px">My library</h3>
+{% for s in sources %}<article class="pl-card" id="src{{ s.id }}"><h4>📄 {{ s.filename }}
+  <span class="pl-chip">{{ 'Handout' if s.kind == 'handout' else 'Notes' }}</span>{% if s.subject %}<span class="pl-chip">{{ s.subject }}</span>{% endif %}</h4>
+  <p class="pl-ans">{{ s.summary }}</p>
+  {% if s.points %}<ul>{% for p in s.points.splitlines() %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+  <form method="post" action="/buddy/delete/{{ s.id }}" style="margin-top:10px"><small class="muted">{{ s.engine }}</small> <button class="small-button danger">Remove</button></form></article>
+{% else %}<div class="empty-state">No files yet. Upload one above.</div>{% endfor %}
+{% endblock %}

@@ -1,0 +1,4 @@
+<div id="pl-call" data-title="Call {{ fc.name }} 💛" data-body="Take a 5-minute break and say hello.">
+  <h3>💛 Time to call {{ fc.name }}</h3><p>Take 5 minutes away from the screen. A quick hello means a lot.</p>
+  <div class="pl-row">{% if fc.phone %}{% set tel = fc.phone|replace(' ','')|replace('-','') %}<a class="go" href="tel:{{ tel }}">📞 Call now</a><a href="https://wa.me/{{ tel|replace('+','') }}" target="_blank" rel="noopener">💬 WhatsApp</a>{% endif %}
+  <button onclick="ssCallAct('snooze')">⏰ In 30 min</button><button onclick="ssCallAct('done')">✅ Done</button></div></div>

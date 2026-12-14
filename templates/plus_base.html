@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}StudySync{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='plus.css') }}">
+<link rel="icon" type="image/svg+xml" href="{{ url_for('cafe_images', filename='logo.svg') }}"></head>
+<body><main class="main-content" style="margin:0 auto;max-width:980px">
+<header class="topbar"><div>
+  <p class="eyebrow"><a href="/">← StudySync</a> · <a href="/planner">🗓 Semester Planner</a> · <a href="/buddy">✨ AI Study Buddy</a> · <a href="/family-call">📞 Family call</a> · <a href="/cafe">☕ Café</a></p>
+  <h1>{% block heading %}{% endblock %}</h1></div></header>
+{% for m in get_flashed_messages() %}<div class="pl-card">{{ m }}</div>{% endfor %}
+{% block body %}{% endblock %}
+</main>{% include "partials/_call_script.html" %}</body></html>

@@ -170,12 +170,12 @@ def goal_dict(goal):
 
 @app.route("/")
 def home():
-    return render_template("index.html")
+    return render_template("index.html", subjects=plus["subject_names"](), family_call=plus["get_call"]())
 
 
 @app.route("/cafe")
 def cafe():
-    return render_template("cafe.html")
+    return render_template("cafe.html", subjects=plus["subject_names"]())
 
 
 @app.route("/cafe-assets/<path:filename>")
@@ -728,11 +728,12 @@ def cafe_history():
 # DATABASE INITIALISATION
 # -----------------------------
 
+from plus_routes import init_plus
+plus = init_plus(app, db, Task)
+
 with app.app_context():
     db.create_all()
 
 
 if __name__ == "__main__":
     app.run(debug=True, host="127.0.0.1", port=5000)
-a[p
-]

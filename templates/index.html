@@ -12,6 +12,7 @@
 
     <link rel="manifest" href="/manifest.json">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='plus.css') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="icon" type="image/svg+xml" href="{{ url_for('cafe_images', filename='logo.svg') }}">
@@ -43,6 +44,8 @@
                 <span>▤</span> Academic Hub
             </button>
 
+            <a class="nav-item" href="/planner" style="text-decoration:none"><span>🗓</span> Semester Planner ↗</a>
+            <a class="nav-item" href="/buddy" style="text-decoration:none"><span>✨</span> AI Study Buddy ↗</a>
             <button class="nav-item" data-page="calendar">
                 <span>▦</span> Calendar
             </button>
@@ -220,7 +223,7 @@
 
                     <input name="title" placeholder="Task or assignment name" required>
 
-                    <input name="subject" placeholder="Subject">
+                    <input name="subject" list="pl-subjects" placeholder="Subject"><datalist id="pl-subjects">{% for s in subjects %}<option value="{{ s }}">{% endfor %}</datalist>
 
                     <select name="category">
                         <option>Academic</option>
@@ -487,6 +490,7 @@
                     </div>
                 </div>
 
+                {% include "partials/_family_call_card.html" %}
                 <form id="family-form" class="settings-list">
 
                     <label class="setting-row">
@@ -603,5 +607,6 @@ if ("serviceWorker" in navigator) {
 </script>
     <script src="{{ url_for('static', filename='features.js') }}"></script>
     <script src="{{ url_for('static', filename='music.js') }}"></script>
+{% include "partials/_call_script.html" %}
 </body>
 </html>

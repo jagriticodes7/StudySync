@@ -1,0 +1,18 @@
+{% extends "plus_base.html" %}{% block title %}Semester Planner{% endblock %}{% block heading %}Semester Planner{% endblock %}
+{% block body %}
+<article class="panel"><p class="muted">Uses your <b>course handout</b> from <a href="/buddy">AI Study Buddy</a>
+  ({% if handouts %}{{ handouts|map(attribute='filename')|join(', ') }}{% else %}none uploaded yet{% endif %}).
+  Subjects go to the Café and task form; exam/assignment dates become tasks.</p>
+<form method="post" class="pl-row">
+  <label>Semester starts<input type="date" name="start" value="{{ form.start }}"></label>
+  <label>Weeks<input type="number" name="weeks" value="{{ form.weeks }}" min="4" max="30"></label>
+  <label>Study hours / week<input type="number" name="hours" value="{{ form.hours }}" min="2" max="60"></label>
+  <button class="primary-button" style="align-self:end">Build my semester 🚀</button></form></article>
+{% if result %}
+<p>{% for s in result.subjects %}<span class="pl-chip">{{ s }}</span>{% endfor %}
+  {% if result.added %}<span class="pl-chip e">+{{ result.added }} deadline task(s) added</span>{% endif %}<small class="muted"> {{ result.engine }}</small></p>
+<div class="pl-weeks">{% for w in result.plan %}
+  <div class="pl-week {{ 'rev' if w.revision }}"><h4>Week {{ w.week }}{{ ' · Revision' if w.revision }}</h4><small>from {{ w.starts }} · ~{{ w.hours|round|int }}h</small>
+  {% for f in w.focus %}<p><span class="pl-chip {{ {'Hard':'h','Medium':'m','Easy':'e'}[f.difficulty] }}">{{ f.subject }}</span><br>{{ f.topic }}</p>
+  {% else %}<p class="muted">Light week 🌿</p>{% endfor %}</div>{% endfor %}</div>
+{% endif %}{% endblock %}

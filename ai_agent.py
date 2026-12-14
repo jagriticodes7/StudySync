@@ -145,6 +145,27 @@ def _extract_docx_text(file_path):
     return "\n".join(chunks)
 
 
+def _extract_pptx_text(file_path):
+    """Extract slide text from a .pptx using stdlib only (slide order preserved)."""
+    ns = {"a": "http://schemas.openxmlformats.org/drawingml/2006/main"}
+    out = []
+    with zipfile.ZipFile(file_path) as zf:
+        slides = sorted(
+            (n for n in zf.namelist() if re.match(r"ppt/slides/slide\d+\.xml$", n)),
+            key=lambda n: int(re.search(r"(\d+)", n.rsplit("/", 1)[1]).group(1)),
+        )
+        for i, name in enumerate(slides, 1):
+            root = ET.fromstring(zf.read(name))
+            lines = []
+            for para in root.findall(".//a:p", ns):
+                line = "".join(t.text or "" for t in para.findall(".//a:t", ns)).strip()
+                if line:
+                    lines.append(line)
+            if lines:
+                out.append("\n".join(lines))
+    return "\n\n".join(out)
+
+
 def _extract_pdf_text(file_path):
     """Extract text page-by-page from a PDF file."""
     if PdfReader is None:
@@ -222,6 +243,9 @@ def extract_text_from_upload(file_path, filename, manual_note=""):
     elif ext == ".docx":
         file_type = "docx"
         extracted = _extract_docx_text(file_path)
+    elif ext == ".pptx":
+        file_type = "pptx"
+        extracted = _extract_pptx_text(file_path)
     elif ext in SUPPORTED_IMAGE_EXTS:
         file_type = "image"
         extracted = _extract_image_text(file_path, ext, manual_note=manual_note)
@@ -1265,3 +1289,45 @@ def generate_daily_plan(context):
         except Exception as err:
             print("OpenAI daily plan fallback:", err)
 ##Improvement much needed
+
+
+# -----------------------------
+# SUMMARISER (used by the AI Study Buddy upload flow)
+# -----------------------------
+
+def summarize_text(text, filename="notes"):
+    """Summarise an uploaded file. Gemini -> OpenAI -> local extractive fallback.
+    Only uses the file's own text. Returns {summary, key_points, source}."""
+    text = (text or "").strip()
+    if not text:
+        return {"summary": "I couldn't read any text in this file.", "key_points": [], "source": "none"}
+    prompt = (
+        "Summarise ONLY the study material below for a student. Return JSON with keys "
+        "'summary' (3-5 sentences) and 'key_points' (5-8 short bullet strings). "
+        "Do not add facts that are not in the text.\n\n"
+        f"FILE: {filename}\n{text[:16000]}"
+    )
+    res = _call_gemini_json_or_text(prompt, expect_json=True)
+    if isinstance(res, dict) and res.get("summary"):
+        return {"summary": res["summary"], "key_points": res.get("key_points") or [], "source": "Gemini"}
+    client = _get_openai_client()
+    if client:
+        try:
+            r = client.chat.completions.create(
+                model="gpt-4.1-mini", response_format={"type": "json_object"}, temperature=0.2,
+                messages=[{"role": "user", "content": prompt}])
+            res = json.loads(r.choices[0].message.content)
+            if res.get("summary"):
+                return {"summary": res["summary"], "key_points": res.get("key_points") or [], "source": "OpenAI"}
+        except Exception as err:
+            print("OpenAI summary fallback:", err)
+    # local extractive summary: rank sentences by keyword frequency
+    sents = [x.strip() for x in re.split(r"(?<=[.!?])\s+|\n+", text) if 25 <= len(x.strip()) <= 260]
+    freq = {}
+    for w in re.findall(r"[A-Za-z]{4,}", text.lower()):
+        if w not in STOPWORDS:
+            freq[w] = freq.get(w, 0) + 1
+    ranked = sorted(sents, key=lambda x: -sum(freq.get(w, 0) for w in re.findall(r"[A-Za-z]{4,}", x.lower())) / (len(x) ** 0.5))
+    top = ranked[:6]
+    top.sort(key=sents.index)
+    return {"summary": " ".join(top[:3]) or text[:400], "key_points": top[:6], "source": "Local summariser"}

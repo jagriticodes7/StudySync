@@ -1,0 +1,7 @@
+<script>/* The server (Flask) decides WHEN a call is due; this only shows what it returns. */
+async function ssCall(test){if(document.getElementById('pl-call'))return;
+ const r=await fetch('/api/family-call/due'+(test===true?'?test=1':''));if(r.status!==200)return;
+ document.body.insertAdjacentHTML('beforeend',await r.text());const n=document.getElementById('pl-call');
+ if('Notification' in window&&Notification.permission==='granted')new Notification(n.dataset.title,{body:n.dataset.body});}
+async function ssCallAct(a){await fetch('/api/family-call/'+a,{method:'POST'});document.getElementById('pl-call')?.remove();}
+setInterval(ssCall,30000);setTimeout(ssCall,2000);</script>

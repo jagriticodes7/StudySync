@@ -1,0 +1,11 @@
+{% extends "plus_base.html" %}{% block title %}Family call reminder{% endblock %}{% block heading %}Call-home reminder 📞{% endblock %}
+{% block body %}
+<article class="panel"><p class="muted">A gentle nudge to call your family, on your chosen days. It appears while StudySync is open in your browser; allow notifications to see it even in another tab.</p>
+<form method="post">
+  <div class="pl-row"><input name="name" value="{{ '' if fc.name == 'your family' else fc.name }}" placeholder="Who to call (e.g. Mom)">
+    <input name="phone" type="tel" value="{{ fc.phone }}" placeholder="Phone number (+91…)"><input name="time" type="time" value="{{ fc.time }}"></div>
+  <div class="pl-days">{% for d in day_names %}<label><input type="checkbox" name="days" value="{{ loop.index0 }}" {{ 'checked' if loop.index0|string in fc.days.split(',') }}><span>{{ d }}</span></label>{% endfor %}</div>
+  <div class="pl-row"><label style="flex:2"><input type="checkbox" name="enabled" {{ 'checked' if fc.enabled }}> Remind me</label>
+    <button class="primary-button">Save</button>
+    <button type="button" class="secondary-button" onclick="Notification.requestPermission().then(()=>ssCall(true))">Enable notifications &amp; test</button></div>
+</form></article>{% endblock %}

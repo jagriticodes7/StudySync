@@ -31,3 +31,13 @@ A responsive Flask + SQLite student workspace with tasks, deadlines, calendar, r
 ## Pomodoro Café
 
 The Café is preserved as a connected companion experience at `/cafe`. Its drink-selection flow, session timer and session-history screen are included. Completed Café sessions are saved in the same StudySync database and also count toward total study time.
+
+## New in this version
+
+- `plus_routes.py` — Python/Flask routes (server-rendered Jinja pages) connecting `ai_agent.py` to the app.
+- **AI Study Buddy** (`/buddy`): upload PDF / PPTX / DOCX / TXT / image, get a summary + key points, ask questions answered only from your files.
+- **Semester Planner** (`/planner`): upload a course handout (mark it "My course handout"), then build a week-by-week plan. Subjects feed the Café and task form; exam/assignment dates become tasks.
+- **Family call reminder** (`/family-call`): the server decides when a call is due (days, time, snooze, done); a tiny script shows it as a banner/notification with Call and WhatsApp buttons. Works while StudySync is open in a browser.
+- `static/plus.css` — refreshed theme (light + dark).
+- Fixed a stray `a[p]` line at the end of `app.py`.
+- Add `GEMINI_API_KEY` (or `OPENAI_API_KEY`) to `.env` for better parsing; without a key a basic offline parser is used.
