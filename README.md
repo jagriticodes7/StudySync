@@ -32,7 +32,6 @@ A responsive Flask + SQLite student workspace with tasks, deadlines, calendar, r
 
 The Café is preserved as a connected companion experience at `/cafe`. Its drink-selection flow, session timer and session-history screen are included. Completed Café sessions are saved in the same StudySync database and also count toward total study time.
 
-<<<<<<< HEAD
 ## New in this version
 
 - `plus_routes.py` — Python/Flask routes (server-rendered Jinja pages) connecting `ai_agent.py` to the app.
@@ -42,11 +41,3 @@ The Café is preserved as a connected companion experience at `/cafe`. Its drink
 - `static/plus.css` — refreshed theme (light + dark).
 - Fixed a stray `a[p]` line at the end of `app.py`.
 - Add `GEMINI_API_KEY` (or `OPENAI_API_KEY`) to `.env` for better parsing; without a key a basic offline parser is used.
-=======
-
-
-## Study Task Management
-- Add study tasks.
-- Organize academic deadlines.
-- Track pending activities.
->>>>>>> 70c0c0abe3d85eb2f2d2e9ed75ec8ab424d9c92e
