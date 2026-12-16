@@ -6,6 +6,7 @@
     <title>StudySync Café ☕</title>
     <link rel="stylesheet" href="/cafe-assets/style.css">
     <link rel="icon" type="image/svg+xml" href="{{ url_for('cafe_images', filename='logo.svg') }}">
+    <link rel="stylesheet" href="/cafe-assets/vibe.css">
 </head>
 
 <body>
@@ -122,10 +123,11 @@
     <section id="intention" class="screen">
         <p class="eyebrow">BEFORE YOU BEGIN</p>
         <div class="sticky-note">
-            <p>I WILL...</p>
+            <p>I WILL STUDY...</p>
             <select id="cafeSubject" style="width:100%;margin-bottom:8px;padding:8px;border-radius:10px;border:1px solid #d9cbb8;background:#fffdf8;font:inherit">
-                <option value="">{{ "Pick a subject" if subjects else "No subjects yet - upload a handout in StudySync" }}</option>{% for s in subjects %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select>
-            <textarea id="studyTask" placeholder="What are you going to work on?"></textarea>
+                <option value="">{{ "Pick a subject" if subjects else "No subjects yet" }}</option>{% for s in subjects %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select>
+            {% if not subjects %}<p><a href="/timetable">Add your subjects first →</a></p>{% endif %}
+            <textarea id="studyTask" placeholder="What exactly? (optional, e.g. chapter 3 problems)"></textarea>
         </div>
 
         <button onclick="startSession()">Start studying ☕</button>
@@ -200,16 +202,8 @@
 </main>
 
 <script src="/cafe-assets/timer.js"></script>
-<script>
-(async () => {
-  const sel = document.getElementById("cafeSubject"), box = document.getElementById("studyTask");
-  let prev = "";
-  sel.addEventListener("change", () => {
-    const rest = prev && box.value.startsWith(prev + ": ") ? box.value.slice(prev.length + 2) : box.value;
-    prev = sel.value; box.value = prev ? prev + ": " + rest : rest; box.focus();
-  });
-})();
-</script>
+<script src="/cafe-assets/vibe.js"></script>
+
 
     <script src="{{ url_for('static', filename='music.js') }}"></script>
 </body>

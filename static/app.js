@@ -108,7 +108,7 @@ function openPage(pageName) {
     if (pageName === "settings") loadPreferences();
 }
 
-document.querySelectorAll(".nav-item").forEach(button => {
+document.querySelectorAll("button.nav-item[data-page]").forEach(button => {
     button.addEventListener("click", () => {
         openPage(button.dataset.page);
     });
@@ -491,29 +491,125 @@ function renderProgress() {
 
 
 // -----------------------------
-// AI PLANNER
+// AI DAY PLANNER
 // -----------------------------
 
-$("generate-plan").addEventListener("click", async () => {
-    const output = $("ai-output");
+let planMood = null;
+const planDateInput = $("plan-date");
+planDateInput.value = dateKeyLocal(new Date());
 
-    output.textContent = "Creating your plan...";
+function dateKeyLocal(date) {
+    return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
+}
+
+$("plan-mood").querySelectorAll("button").forEach(button => {
+    button.addEventListener("click", () => {
+        planMood = planMood === button.dataset.m ? null : button.dataset.m;
+        $("plan-mood").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.m === planMood));
+    });
+});
+
+function planDoneKey(day) { return "ss-plan-done-" + day; }
+
+function planDoneSet(day) {
+    try { return new Set(JSON.parse(localStorage.getItem(planDoneKey(day)) || "[]")); }
+    catch (e) { return new Set(); }
+}
+
+function savePlanDone(day, set) {
+    try { localStorage.setItem(planDoneKey(day), JSON.stringify([...set])); } catch (e) {}
+}
+
+let currentPlan = null;
+
+function planAction(block) {
+    if (block.type === "flash") {
+        return `<a class="small-button" href="/study/folder?s=${encodeURIComponent(block.subject)}">Open cards</a>`;
+    }
+    if ((block.type === "study" || block.type === "review") && block.subject) {
+        const mins = Math.max(10, Math.min(block.minutes, 120));
+        return `<a class="small-button go" href="/cafe?subject=${encodeURIComponent(block.subject)}&minutes=${mins}">▶ Start</a>`;
+    }
+    return "";
+}
+
+function renderPlan(plan) {
+    currentPlan = plan;
+    const done = planDoneSet(plan.date);
+    const trackable = plan.blocks.filter(b => ["study", "review", "flash", "hobby"].includes(b.type));
+    const doneCount = trackable.filter(b => done.has(b.id)).length;
+    const pct = trackable.length ? Math.round(doneCount / trackable.length * 100) : 0;
+
+    let html = `<div class="plan-coach"><strong>✦ ${escapeHTML(plan.day_label === "today" ? "Today" : plan.day_label)}</strong>
+        <p>${escapeHTML(plan.coach)}</p>
+        <small class="muted">${plan.summary.study_minutes} min study · ${plan.summary.classes} class${plan.summary.classes === 1 ? "" : "es"} · 🔥 ${plan.streak}-day streak · ${escapeHTML(plan.source)}</small></div>`;
+
+    if (!plan.has_subjects) {
+        html += `<div class="plan-warn">You have no subjects yet. <a href="/timetable">Add your subjects and timetable</a> for a much sharper plan.</div>`;
+    } else if (!plan.has_timetable) {
+        html += `<div class="plan-warn">No classes found for this day. <a href="/timetable">Add your timetable</a> so I can plan around it.</div>`;
+    }
+
+    if (trackable.length) {
+        html += `<div class="plan-progress"><div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+            <small class="muted">${doneCount} of ${trackable.length} done</small></div>`;
+    }
+
+    html += `<div class="timeline">` + plan.blocks.map(block => {
+        const canTick = ["study", "review", "flash", "hobby"].includes(block.type);
+        return `<div class="tl-row tl-${block.type} ${block.past ? "past" : ""} ${done.has(block.id) ? "done" : ""}">
+            <div class="tl-time">${block.start}<small>${block.end}</small></div>
+            <div class="tl-body">
+                <strong>${block.icon} ${escapeHTML(block.title)}</strong>
+                ${block.detail ? `<small>${escapeHTML(block.detail)}</small>` : ""}
+            </div>
+            <div class="tl-actions">${planAction(block)}
+                ${canTick ? `<input type="checkbox" class="tl-check" data-id="${escapeHTML(block.id)}" ${done.has(block.id) ? "checked" : ""} aria-label="Mark done">` : ""}
+            </div></div>`;
+    }).join("") + `</div>`;
+
+    if (plan.overflow.length) {
+        html += `<div class="plan-warn">Didn't fit today, so they move to tomorrow: ${plan.overflow.map(escapeHTML).join(" · ")}</div>`;
+    }
+
+    $("plan-output").innerHTML = html;
+
+    $("plan-output").querySelectorAll(".tl-check").forEach(box => {
+        box.addEventListener("change", () => {
+            const set = planDoneSet(plan.date);
+            box.checked ? set.add(box.dataset.id) : set.delete(box.dataset.id);
+            savePlanDone(plan.date, set);
+            renderPlan(plan);
+            const finished = trackable.length && trackable.every(b => set.has(b.id));
+            if (box.checked && finished && window.ssConfetti) window.ssConfetti();
+        });
+    });
+}
+
+async function generatePlan() {
+    const output = $("plan-output");
+    output.innerHTML = `<p class="muted">Planning around your classes and deadlines...</p>`;
 
     try {
-        const result = await api("/ai-plan", {
+        const plan = await api("/ai-plan", {
             method: "POST",
             body: JSON.stringify({
-                available_hours: 4,
-                other_commitments: "Include breaks, meals, family time and personal activities."
+                date: planDateInput.value,
+                available_hours: $("plan-hours").value,
+                mood: planMood,
+                note: $("plan-note").value
             })
         });
-
-        output.textContent =
-            result.plan + "\n\nPlan source: " + result.source;
-
+        renderPlan(plan);
     } catch (error) {
-        output.textContent = "Could not generate a plan: " + error.message;
+        output.innerHTML = `<p class="muted">Could not generate a plan: ${escapeHTML(error.message)}</p>`;
     }
+}
+
+$("generate-plan").addEventListener("click", generatePlan);
+// Build today's plan automatically from the saved timetable, handout topics and pending tasks.
+window.addEventListener("load", () => {
+    if (document.getElementById("day-planner")) generatePlan();
 });
 
 
@@ -665,6 +761,12 @@ $("timer-start").addEventListener("click", () => {
 
     timerRunning = true;
 
+    if (currentMode === "Focus" && !$("focus-subject").value) {
+        timerRunning = false;
+        notifyMessage("Pick the subject you are studying first, so your study time is recorded correctly.");
+        return;
+    }
+
     if (currentMode === "Focus" && !sessionStart) {
         sessionStart = Date.now();
     }
@@ -696,7 +798,7 @@ async function finishTimer() {
             await api("/sessions", {
                 method: "POST",
                 body: JSON.stringify({
-                    subject: "General",
+                    subject: $("focus-subject").value,
                     minutes: focusMinutes
                 })
             });
@@ -735,7 +837,7 @@ function notifyStudent(title, body) {
     if ("Notification" in window && Notification.permission === "granted") {
         new Notification(title, {
             body,
-            icon: "/static/icon-192.png"
+            icon: "/assets/logo.svg"
         });
     } else {
         alert(title + "\n" + body);
@@ -813,11 +915,14 @@ checkDueReminders();
 setInterval(checkDueReminders, 20000);
 
 // -----------------------------
-// INTERACTIVE MONTH CALENDAR
+// SMART MONTH CALENDAR (colour-coded, fed by /api/calendar)
 // -----------------------------
 
 let calendarDate = new Date();
 let selectedCalendarDate = new Date();
+let calendarItems = [];
+let calendarLegend = [];
+const hiddenKinds = new Set();
 
 function dateKey(date) {
     const year = date.getFullYear();
@@ -827,23 +932,79 @@ function dateKey(date) {
     return `${year}-${month}-${day}`;
 }
 
+function calendarRange() {
+    const year = calendarDate.getFullYear();
+    const month = calendarDate.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+
+    return {
+        start: new Date(year, month, 1 - firstDay),
+        end: new Date(year, month, 42 - firstDay)
+    };
+}
+
+async function refreshCalendar() {
+    const { start, end } = calendarRange();
+
+    try {
+        const data = await api(`/calendar?start=${dateKey(start)}&end=${dateKey(end)}`);
+        calendarItems = data.items;
+        calendarLegend = data.legend;
+    } catch (error) {
+        console.error(error);
+    }
+
+    renderMonthCalendar();
+}
+
+function visibleItems(key) {
+    return calendarItems.filter(item => item.date === key && !hiddenKinds.has(item.kind));
+}
+
+const KIND_ICONS = {
+    "Class": "🎓",
+    "Academic": "📘",
+    "Exam / Deadline": "⏰",
+    "Study plan": "📖",
+    "Revision": "🔁",
+    "Personal": "🌷",
+    "Family": "💛",
+    "Hobby": "🎨",
+    "Extracurricular": "🌟"
+};
+
+function kindIcon(kind) {
+    return KIND_ICONS[kind] || "✨";
+}
+
+function renderLegend() {
+    $("calendar-legend").innerHTML = calendarLegend.map(entry => `
+        <button type="button" class="legend-chip ${hiddenKinds.has(entry.kind) ? "off" : ""}" data-kind="${escapeHTML(entry.kind)}" style="--chip-col:${entry.color}">
+            <i style="background:${entry.color}"></i><span>${kindIcon(entry.kind)} ${escapeHTML(entry.kind)}</span>
+        </button>`).join("");
+
+    $("calendar-legend").querySelectorAll("[data-kind]").forEach(chip => {
+        chip.addEventListener("click", () => {
+            const kind = chip.dataset.kind;
+            hiddenKinds.has(kind) ? hiddenKinds.delete(kind) : hiddenKinds.add(kind);
+            renderMonthCalendar();
+        });
+    });
+}
+
 function renderMonthCalendar() {
     const year = calendarDate.getFullYear();
     const month = calendarDate.getMonth();
 
     $("calendar-month-title").textContent =
-        calendarDate.toLocaleDateString(undefined, {
-            month: "long",
-            year: "numeric"
-        });
+        "🗓️ " + calendarDate.toLocaleDateString(undefined, { month: "long", year: "numeric" });
 
     const firstDay = new Date(year, month, 1).getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-
     const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-    let html = weekdays.map(day =>
-        `<div class="calendar-day-name">${day}</div>`
+    let html = weekdays.map((day, idx) =>
+        `<div class="calendar-day-name ${idx === 0 || idx === 6 ? "wknd" : ""}">${day}</div>`
     ).join("");
 
     const todayKey = dateKey(new Date());
@@ -851,37 +1012,36 @@ function renderMonthCalendar() {
 
     for (let i = 0; i < 42; i++) {
         const dayNumber = i - firstDay + 1;
-
-        let cellDate;
-        let outside = false;
-
-        if (dayNumber < 1) {
-            cellDate = new Date(year, month, dayNumber);
-            outside = true;
-        } else if (dayNumber > daysInMonth) {
-            cellDate = new Date(year, month, dayNumber);
-            outside = true;
-        } else {
-            cellDate = new Date(year, month, dayNumber);
-        }
-
+        const cellDate = new Date(year, month, dayNumber);
+        const outside = dayNumber < 1 || dayNumber > daysInMonth;
         const key = dateKey(cellDate);
+        const dow = cellDate.getDay();
 
-        const hasEvent = appData.events.some(event =>
-            event.start_at.slice(0, 10) === key
-        );
+        const items = visibleItems(key);
+        const kinds = [...new Map(items.map(item => [item.kind, item.color])).entries()];
+        const timed = items.filter(item => !item.span);
+
+        const dots = kinds.slice(0, 5).map(([, color]) => `<span class="calendar-dot" style="background:${color}"></span>`).join("");
+        const chips = timed.slice(0, 2).map(item =>
+            `<span class="cal-chip" style="--chip-col:${item.color};border-left-color:${item.color}">${kindIcon(item.kind)} ${escapeHTML(item.title)}</span>`).join("");
+        const more = timed.length > 2 ? `<span class="cal-more">+${timed.length - 2} more ✨</span>` : "";
 
         const classes = [
             "calendar-cell",
             outside ? "muted-day" : "",
+            (dow === 0 || dow === 6) ? "weekend-day" : "",
             key === todayKey ? "today" : "",
             key === selectedKey ? "selected" : ""
         ].join(" ");
 
         html += `
             <button class="${classes}" data-date="${key}">
-                <strong>${cellDate.getDate()}</strong>
-                ${hasEvent ? '<span class="calendar-dot"></span>' : ""}
+                <span class="cal-day-top">
+                    <strong>${cellDate.getDate()}</strong>
+                    ${key === todayKey ? `<span class="cal-today-tag">🌸 Today</span>` : (items.length ? `<span class="cal-sparkle">✦</span>` : "")}
+                </span>
+                <span class="cal-dots">${dots}</span>
+                ${chips}${more}
             </button>
         `;
     }
@@ -893,65 +1053,88 @@ function renderMonthCalendar() {
             const [y, m, d] = button.dataset.date.split("-").map(Number);
             selectedCalendarDate = new Date(y, m - 1, d);
             renderMonthCalendar();
-            renderSelectedCalendarDay();
         });
     });
 
+    renderLegend();
     renderSelectedCalendarDay();
 }
 
 function renderSelectedCalendarDay() {
     const key = dateKey(selectedCalendarDate);
-
-    const events = appData.events.filter(event =>
-        event.start_at.slice(0, 10) === key
-    );
+    const items = visibleItems(key);
 
     let info = document.getElementById("selected-calendar-info");
 
     if (!info) {
         info = document.createElement("div");
         info.id = "selected-calendar-info";
-        info.className = "calendar-selected-info";
+        info.className = "calendar-selected-info kawaii-day-card";
         $("calendar-grid").after(info);
     }
 
+    const rows = items.length
+        ? items.map(item => `
+            <div class="day-item kawaii-day-item ${item.done ? "done" : ""}" style="--chip-col:${item.color};border-left-color:${item.color}">
+                <div>
+                    <strong>${kindIcon(item.kind)} ${escapeHTML(item.title)}</strong>
+                    <small><b style="color:${item.color}">${escapeHTML(item.kind)}</b>
+                        ${item.start ? " · 🕒 " + escapeHTML(item.start) + (item.end ? "–" + escapeHTML(item.end) : "") : ""}</small>
+                    ${item.detail ? `<small class="day-detail">${escapeHTML(item.detail)}</small>` : ""}
+                </div>
+                ${item.source === "event" && !item.span ? `<button class="small-button danger" onclick="deleteEvent(${item.id})">Delete</button>` : ""}
+            </div>`).join("")
+        : `<p class="muted" style="margin:6px 0">Nothing scheduled today — enjoy a cosy break or get ahead at your own pace! 🍵🌸</p>`;
+
     info.innerHTML = `
-        <strong>${selectedCalendarDate.toDateString()}</strong>
-        <br>
-        ${events.length
-            ? events.map(event =>
-                `${escapeHTML(event.title)} · ${formatDate(event.start_at)}`
-              ).join("<br>")
-            : "No events scheduled for this day."}
-    `;
+        <div class="day-head">
+            <strong>🌸 ${selectedCalendarDate.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</strong>
+            <span>
+                <button class="small-button go" id="cal-plan-day">✦ Plan this day</button>
+                <button class="small-button" id="cal-add-event">+ Event 🌸</button>
+            </span>
+        </div>
+        ${rows}`;
+
+    $("cal-plan-day").addEventListener("click", () => {
+        planDateInput.value = key;
+        openPage("dashboard");
+        generatePlan();
+        $("day-planner").scrollIntoView({ behavior: "smooth" });
+    });
+
+    $("cal-add-event").addEventListener("click", () => {
+        const form = $("event-form");
+        form.elements.start_at.value = key + "T09:00";
+        form.elements.title.focus();
+    });
 }
 
 $("calendar-prev").addEventListener("click", () => {
-    calendarDate.setMonth(calendarDate.getMonth() - 1);
-    renderMonthCalendar();
+    calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1);
+    refreshCalendar();
 });
 
 $("calendar-next").addEventListener("click", () => {
-    calendarDate.setMonth(calendarDate.getMonth() + 1);
-    renderMonthCalendar();
+    calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1);
+    refreshCalendar();
 });
 
 $("calendar-today").addEventListener("click", () => {
     calendarDate = new Date();
     selectedCalendarDate = new Date();
-    renderMonthCalendar();
+    refreshCalendar();
 });
 
-// Redraw the calendar whenever fresh events load.
+// Redraw the calendar whenever fresh data loads.
 const originalRenderEverything = renderEverything;
 
 renderEverything = function() {
     originalRenderEverything();
-    renderMonthCalendar();
+    refreshCalendar();
 };
 
-renderMonthCalendar();
+refreshCalendar();
 
 
 /* ---- Greeting + dark mode ---- */

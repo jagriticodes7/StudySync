@@ -6,8 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="{{ url_for('cafe_images', filename='logo.svg') }}"></head>
 <body><main class="main-content" style="margin:0 auto;max-width:980px">
 <header class="topbar"><div>
-  <p class="eyebrow"><a href="/">← StudySync</a> · <a href="/planner">🗓 Semester Planner</a> · <a href="/buddy">✨ AI Study Buddy</a> · <a href="/family-call">📞 Family call</a> · <a href="/cafe">☕ Café</a></p>
+  <p class="eyebrow topnav"><a href="/">← StudySync</a> <a href="/hub">📁 Study Hub</a> <a href="/planner">🗓 Semester Planner</a> <a href="/timetable">🕘 Timetable</a> <a href="/buddy">✨ AI Study Buddy</a> <a href="/study">📚 Quiz &amp; Cards</a> <a href="/python-lab">🐍 Python Lab</a> <a href="/family-call">📞 Family call</a> <a href="/cafe">☕ Café</a></p>
   <h1>{% block heading %}{% endblock %}</h1></div></header>
-{% for m in get_flashed_messages() %}<div class="pl-card">{{ m }}</div>{% endfor %}
+{% for m in get_flashed_messages() %}<div class="pl-card pl-flash">{{ m }}</div>{% endfor %}
 {% block body %}{% endblock %}
 </main>{% include "partials/_call_script.html" %}</body></html>

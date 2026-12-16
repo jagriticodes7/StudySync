@@ -1,0 +1,51 @@
+{% extends "plus_base.html" %}{% block title %}Python Lab{% endblock %}{% block heading %}🐍 Python Practice Lab{% endblock %}
+{% block body %}
+<article class="panel"><p class="muted">A focused Python revision space with concepts, code-writing questions and output prediction. These are practice prompts; your uploaded CHO/notes remain the source for generated course quizzes.</p><div class="pl-row"><span class="pl-chip">Basics</span><span class="pl-chip">Functions</span><span class="pl-chip">OOP</span><span class="pl-chip">Files</span><span class="pl-chip">Exceptions</span></div></article>
+<h3 style="margin:20px 0 8px">Core concepts</h3>
+<div class="pl-card"><h4>Variables &amp; data types</h4><p class="pl-ans">Variables store values. Common types include int, float, str, bool, list, tuple, set and dict. Use type(value) to inspect a value.</p></div>
+<div class="pl-card"><h4>Conditions &amp; loops</h4><p class="pl-ans">if / elif / else choose a path. for iterates over a sequence; while repeats while a condition remains true. break exits a loop; continue skips to the next iteration.</p></div>
+<div class="pl-card"><h4>Functions</h4><p class="pl-ans">Define reusable logic with def. Parameters receive input; return sends a result back. A function without return produces None.</p></div>
+<div class="pl-card"><h4>Classes &amp; objects</h4><p class="pl-ans">A class is a blueprint; an object is an instance. __init__ initializes new objects and self refers to the current instance. Instance attributes are written with self.name.</p></div>
+<div class="pl-card"><h4>File handling</h4><p class="pl-ans">open(path, "r") reads, "w" overwrites or creates, and "a" appends. with open(...) as f closes the file automatically. read() reads all, readline() one line, and readlines() returns a list of lines.</p></div>
+<div class="pl-card"><h4>Exceptions</h4><p class="pl-ans">try contains risky code, except handles a matching error, else runs when no error occurs, and finally runs either way. raise triggers an exception.</p></div>
+<h3 style="margin:22px 0 8px">Code-writing practice</h3>
+<div class="pl-card"><h4>1. Write a function that returns the average of a list of marks.</h4><p class="muted">Try writing it yourself first.</p><details><summary><b>Show sample solution</b></summary><pre class="pl-code"><code>def average(marks):
+    if not marks:
+        return 0
+    return sum(marks) / len(marks)</code></pre><p class="pl-ans">Use sum(marks) / len(marks). Do not multiply by 100 unless converting a fraction into a percentage.</p></details></div>
+<div class="pl-card"><h4>2. Create a Student class that stores a name and marks.</h4><details><summary><b>Show sample solution</b></summary><pre class="pl-code"><code>class Student:
+    def __init__(self, name, marks):
+        self.name = name
+        self.marks = marks
+
+    def get_average(self):
+        return sum(self.marks) / len(self.marks)</code></pre><p class="pl-ans">The constructor must be spelled __init__. self.name and self.marks belong to each object.</p></details></div>
+<div class="pl-card"><h4>3. Write to a file and then read its contents.</h4><details><summary><b>Show sample solution</b></summary><pre class="pl-code"><code>with open("notes.txt", "w", encoding="utf-8") as f:
+    f.write("Hello\\n")
+
+with open("notes.txt", "r", encoding="utf-8") as f:
+    print(f.read())</code></pre><p class="pl-ans">Use a second with block to read after writing. A file opened in w mode is not readable.</p></details></div>
+<div class="pl-card"><h4>4. Handle invalid integer input.</h4><details><summary><b>Show sample solution</b></summary><pre class="pl-code"><code>try:
+    age = int(input("Age: "))
+except ValueError:
+    print("Enter a valid number")
+finally:
+    print("Finished")</code></pre><p class="pl-ans">int() can raise ValueError when the entered text is not a valid integer.</p></details></div>
+<div class="pl-card"><h4>5. Count vowels in a string.</h4><details><summary><b>Show sample solution</b></summary><pre class="pl-code"><code>text = "StudySync"
+count = sum(1 for ch in text.lower() if ch in "aeiou")
+print(count)</code></pre><p class="pl-ans">Convert to lowercase so uppercase vowels are counted too.</p></details></div>
+<h3 style="margin:22px 0 8px">Predict the output</h3>
+<div class="pl-card"><h4>What is printed?</h4><pre class="pl-code"><code>nums = [2, 4, 6]
+print(sum(nums) / len(nums))</code></pre><details><summary><b>Reveal output</b></summary><p class="pl-ans"><b>4.0</b></p></details></div>
+<div class="pl-card"><h4>What is printed?</h4><pre class="pl-code"><code>for i in range(3):
+    print(i, end=" ")</code></pre><details><summary><b>Reveal output</b></summary><p class="pl-ans"><b>0 1 2</b></p></details></div>
+<div class="pl-card"><h4>What is printed?</h4><pre class="pl-code"><code>x = "Python"
+print(x[1:4])</code></pre><details><summary><b>Reveal output</b></summary><p class="pl-ans"><b>yth</b></p></details></div>
+<div class="pl-card"><h4>What is printed?</h4><pre class="pl-code"><code>class A:
+    count = 0
+
+a = A()
+a.count += 1
+print(a.count)</code></pre><details><summary><b>Reveal output</b></summary><p class="pl-ans"><b>1</b></p></details></div>
+<p class="muted">Upload your own Python syllabus or notes in <a href="/buddy">AI Study Buddy</a>, then generate a course-grounded Python quiz in <a href="/study">Quiz &amp; Cards</a>.</p>
+{% endblock %}

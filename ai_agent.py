@@ -11,6 +11,8 @@ Strictly file-grounded AI brain for StudySync:
 """
 
 import base64
+import csv
+import io
 import json
 import os
 import re
@@ -375,6 +377,37 @@ def _expand_text_lines(text):
     return out
 
 
+ADMIN_BOILERPLATE_RE = re.compile(
+    r"^(?:"
+    r"institute\s*/?\s*school|department|programme|program\b|course\s+title|course\s+code|"
+    r"session\b|semester\s*/?\s*batch|l-t-p|no\.?\s*of\s+hours|course\s+credits?|"
+    r"pre-?requisite|nheqf|course\s+coordinator|sdg\s+number|course\s+plan|"
+    r"course\s+handout|course\s+outcomes?\s*\(?cos?\)?|co\s*[1-9]\b|"
+    r"evaluation\s+component|sessional\s+test-wise|formative|summative|total\b|"
+    r"designation|prepared\s+by|verified\s+by|approved\s+by|head-academic|dean\b|"
+    r"signature\b|date\s*\(dd|academic\s+integrity|reference\s+textbooks?|"
+    r"refer\s+to\s+course|coding\s+policy|page\s+\d+\s*/\s*\d+|"
+    r"scope\s+and\s+objectives|the\s+main\s+objectives|minimum\s+\d+%?\s+attendance|"
+    r"education\s+at\s+chitkara|chitkara\s+|b\.?\s*e\.?\s*\(?computer|"
+    r"component\s*[1-9]\b"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def _is_boilerplate_line(line):
+    clean = re.sub(r"^[\s•*\-\d.)]+", "", (line or "")).strip()
+    if not clean or len(clean) < 4:
+        return True
+    if ADMIN_BOILERPLATE_RE.search(clean):
+        return True
+    if re.search(r"(?:chitkara\s+university|safeguarding\s+intellectual\s+property|severe\s+academic\s+penalties|dr\.?\s+[a-z]+\s+[a-z]+$)", clean, re.I):
+        return True
+    if re.fullmatch(r"(?:CO\d+[\s,]*)+", clean, re.I):
+        return True
+    return False
+
+
 def _local_parse_syllabus(files_data):
     """
     Deterministic, strictly file-grounded parser that extracts Subjects, Chapters,
@@ -404,15 +437,17 @@ def _local_parse_syllabus(files_data):
 
         if not subject_tag and lines:
             first_match = subject_re.match(lines[0])
-            if first_match:
+            if first_match and not _is_boilerplate_line(lines[0]):
                 current_subject = _smart_truncate(first_match.group(1), 80)
-            elif len(lines[0]) <= 60 and not bullet_re.match(lines[0]) and not chapter_re.match(lines[0]):
+            elif len(lines[0]) <= 60 and not bullet_re.match(lines[0]) and not chapter_re.match(lines[0]) and not _is_boilerplate_line(lines[0]):
                 if ":" not in lines[0] or lines[0].lower().startswith(("cs", "math", "bio", "chem", "phy", "eng", "hist", "econ")):
                     current_subject = _smart_truncate(lines[0].strip(" :#-"), 80)
 
         for idx, line in enumerate(lines):
             # Strip markdown bold/heading decorators gently
             clean_md = re.sub(r"\*\*(.+?)\*\*", r"\1", line).strip()
+            if _is_boilerplate_line(clean_md):
+                continue
 
             dl = _extract_deadline(clean_md)
             if dl:
@@ -427,7 +462,7 @@ def _local_parse_syllabus(files_data):
             subj_m = subject_re.match(clean_md)
             if subj_m:
                 cand = re.sub(r"^#+\s*", "", subj_m.group(1)).strip()
-                if cand:
+                if cand and not _is_boilerplate_line(cand):
                     current_subject = _smart_truncate(cand, 80)
                     current_chapter = "Core Topics"
                 continue
@@ -445,7 +480,7 @@ def _local_parse_syllabus(files_data):
                         if (":" in first_topic and len(first_topic.split(":", 1)[0]) <= 45)
                         else _smart_truncate(first_topic, 90)
                     )
-                    if topic_label:
+                    if topic_label and not _is_boilerplate_line(topic_label):
                         extracted_topics.append({
                             "subject_name": current_subject,
                             "chapter_title": current_chapter,
@@ -464,7 +499,7 @@ def _local_parse_syllabus(files_data):
             # Markdown ### subheadings as topics or chapters
             if clean_md.startswith("### "):
                 sub_title = clean_md[4:].strip()
-                if sub_title:
+                if sub_title and not _is_boilerplate_line(sub_title):
                     extracted_topics.append({
                         "subject_name": current_subject,
                         "chapter_title": current_chapter,
@@ -483,6 +518,8 @@ def _local_parse_syllabus(files_data):
                 items = [t.strip() for t in re.split(r"[,;|]", topics_line_m.group(1)) if t.strip()]
                 wt = _extract_weightage(clean_md)
                 for item in items:
+                    if _is_boilerplate_line(item):
+                        continue
                     extracted_topics.append({
                         "subject_name": current_subject,
                         "chapter_title": current_chapter,
@@ -499,6 +536,8 @@ def _local_parse_syllabus(files_data):
             b_m = bullet_re.match(clean_md)
             if b_m:
                 content = b_m.group(1).strip()
+                if _is_boilerplate_line(content):
+                    continue
                 wt = _extract_weightage(content)
                 if ":" in content and len(content.split(":", 1)[0]) <= 50:
                     topic_name = content.split(":", 1)[0].strip()
@@ -506,6 +545,8 @@ def _local_parse_syllabus(files_data):
                     topic_name = content.split(" - ", 1)[0].strip()
                 else:
                     topic_name = _smart_truncate(content, 85)
+                if _is_boilerplate_line(topic_name):
+                    continue
                 extracted_topics.append({
                     "subject_name": current_subject,
                     "chapter_title": current_chapter,
@@ -532,6 +573,8 @@ def _local_parse_syllabus(files_data):
                 else:
                     words = [w for w in re.findall(r"[A-Za-z0-9\-]+", clean_md) if w.lower() not in STOPWORDS]
                     head = " ".join(words[:5]).strip() or _smart_truncate(clean_md, 60)
+                if _is_boilerplate_line(head):
+                    continue
                 extracted_topics.append({
                     "subject_name": current_subject,
                     "chapter_title": current_chapter,
@@ -890,11 +933,14 @@ def _gather_grounded_sentences(subject, chapter, uploaded_files, topics):
         if not text:
             continue
         fname_low = (f.get("filename") or "").lower()
+        # A file explicitly tagged to another subject must never leak into this quiz.
+        # Untagged CHO/handout files may still match by a clear subject mention.
+        if subj_low and f_subj and f_subj != subj_low:
+            continue
         matches_subject = (
             not subj_low
             or f_subj == subj_low
-            or subj_low in text.lower()
-            or subj_low in fname_low
+            or (not f_subj and (subj_low in text.lower() or subj_low in fname_low))
         )
         if not matches_subject:
             continue
@@ -930,24 +976,42 @@ def _extract_key_terms(lines):
 
 
 def _verify_questions_grounded(questions, notes_corpus):
+    """Normalize AI output and reject malformed or unsupported questions."""
     corpus_low = notes_corpus.lower()
     verified = []
     for q in questions:
         quote = str(q.get("source_quote") or "").strip()
         q_text = str(q.get("question") or "").strip()
         ans = str(q.get("correct_answer") or "").strip()
-        if not q_text or not ans:
+        q_type = "tf" if str(q.get("type", "")).lower() in {"tf", "true_false", "true/false"} else "mcq"
+        if not q_text or not ans or not quote:
             continue
-        check_tokens = [w.lower() for w in re.findall(r"[A-Za-z0-9]{3,}", quote or q_text) if w.lower() not in STOPWORDS]
-        if check_tokens and not any(tok in corpus_low for tok in check_tokens[:4]):
+        # A source quote must materially overlap the supplied study corpus.
+        quote_tokens = [w.lower() for w in re.findall(r"[A-Za-z0-9]{3,}", quote) if w.lower() not in STOPWORDS]
+        if not quote_tokens or sum(tok in corpus_low for tok in quote_tokens) < min(3, len(quote_tokens)):
             continue
+        raw_options = q.get("options") or []
+        options = [str(x.get("label") if isinstance(x, dict) else x).strip() for x in raw_options]
+        if q_type == "tf":
+            options = ["True", "False"]
+            if ans.lower() not in {"true", "false"}:
+                continue
+            ans = "True" if ans.lower() == "true" else "False"
+        else:
+            # Keep only complete four-option questions with exactly one keyed answer.
+            if len(options) != 4 or len({x.casefold() for x in options}) != 4:
+                continue
+            matches = [x for x in options if x.casefold() == ans.casefold()]
+            if len(matches) != 1:
+                continue
+            ans = matches[0]
         verified.append({
-            "type": "tf" if str(q.get("type", "")).lower() == "tf" else "mcq",
+            "type": q_type,
             "difficulty": q.get("difficulty") if q.get("difficulty") in {"Easy", "Medium", "Hard"} else "Medium",
             "topic": str(q.get("topic") or "Topic"),
             "chapter": str(q.get("chapter") or "Core"),
             "question": q_text,
-            "options": q.get("options") or (["True", "False"] if str(q.get("type", "")).lower() == "tf" else [ans]),
+            "options": options,
             "correct_answer": ans,
             "explanation": str(q.get("explanation") or f"Supported by your notes: {quote}"),
             "source_quote": quote
@@ -957,7 +1021,7 @@ def _verify_questions_grounded(questions, notes_corpus):
 
 def generate_quiz_from_notes(subject, chapter, uploaded_files, topics, count=10):
     """
-    Generate up to 10 MCQ + True/False questions strictly from uploaded notes.
+    Generate exam-style MCQ + True/False questions strictly from uploaded notes (up to 30).
     Returns {"found": bool, "message": str, "questions": [...]}.
     """
     lines = _gather_grounded_sentences(subject, chapter, uploaded_files, topics)
@@ -972,15 +1036,20 @@ def generate_quiz_from_notes(subject, chapter, uploaded_files, topics, count=10)
 
     notes_corpus = "\n".join(f"[{chap} / {top}] {ln}" for ln, chap, top in lines[:85])
     prompt = (
-        f"Create a quiz of up to {count} questions (mix of MCQ and True/False, mixed Easy/Medium/Hard) "
-        f"for Subject '{subject}' (Chapter: '{chapter or 'All'}') STRICTLY and ONLY from the uploaded notes below.\n"
-        "RULES:\n"
-        "1. NEVER use outside knowledge. If a fact is not in the notes, do NOT ask about it.\n"
-        "2. If there are fewer facts than requested, return only questions supported by the notes.\n"
-        "3. Return valid JSON: {\"questions\": [{\"type\": \"mcq\"|\"tf\", \"difficulty\": \"Easy\"|\"Medium\"|\"Hard\", "
-        "\"topic\": \"...\", \"chapter\": \"...\", \"question\": \"...\", \"options\": [...], "
-        "\"correct_answer\": \"...\", \"explanation\": \"...\", \"source_quote\": \"exact quote from notes\"}]}\n\n"
-        f"UPLOADED NOTES:\n{notes_corpus[:14000]}"
+        f"Create {count} high-quality exam-practice questions for '{subject}', chapter '{chapter or 'All'}', "
+        "using ONLY the supplied notes. Aim for a balanced mix: about 20% recall, 40% conceptual understanding, "
+        "and 40% application/analysis. Include realistic scenarios, compare-and-contrast, cause/effect, "
+        "multi-step reasoning and common misconceptions where the notes support them. Vary Easy/Medium/Hard; "
+        "at least one-third should be Hard when the material supports it. Avoid trivial wording tricks and repeated facts.\n"
+        "Every MCQ must have exactly four distinct, plausible options from the same subject area and exactly one "
+        "correct answer. Never use 'all of the above' or 'none of the above'. True/False claims must be precise. "
+        "Give a concise but teaching-focused explanation that explains the reasoning, plus an exact supporting quote. "
+        "Do not create a question if its answer cannot be proven from the notes. Do not invent missing facts. "
+        "Return JSON: {\"questions\":[{\"type\":\"mcq\" or \"tf\",\"difficulty\":\"Easy\"/\"Medium\"/\"Hard\","
+        "\"topic\":\"...\",\"chapter\":\"...\",\"question\":\"...\",\"options\":[...],"
+        "\"correct_answer\":\"exact option text or True/False\",\"explanation\":\"...\","
+        "\"source_quote\":\"verbatim supporting quote\"}]}\n\n"
+        f"SOURCE NOTES:\n{notes_corpus[:22000]}"
     )
 
     gem_res = _call_gemini_json_or_text(prompt, expect_json=True)
@@ -1028,10 +1097,8 @@ def generate_quiz_from_notes(subject, chapter, uploaded_files, topics, count=10)
             if ":" in clean_line and len(clean_line.split(":", 1)[0].strip()) <= 50:
                 term, desc = [p.strip() for p in clean_line.split(":", 1)]
                 other_descs = [d for t, d, _, _, _ in def_pairs if t.lower() != term.lower() and d.lower() != desc.lower()]
-                if len(desc) >= 8 and len(other_descs) >= 2:
+                if len(desc) >= 8 and len(other_descs) >= 3:
                     distractors = [d[:110] for d in other_descs[:3]]
-                    while len(distractors) < 3:
-                        distractors.append("Not described in this section of your notes")
                     ans_text = desc[:110]
                     options = [ans_text] + distractors[:3]
                     shift = q_num % 4
@@ -1055,9 +1122,7 @@ def generate_quiz_from_notes(subject, chapter, uploaded_files, topics, count=10)
                 target_word = max(words_in_line, key=len)
                 blanked = re.sub(rf"\b{re.escape(target_word)}\b", "______", clean_line, count=1)
                 distractors = [t for t in terms_pool if t.lower() != target_word.lower() and t.lower() not in clean_line.lower()][:3]
-                if len(distractors) >= 2:
-                    while len(distractors) < 3:
-                        distractors.append("None of the above")
+                if len(distractors) >= 3:
                     options = [target_word] + distractors[:3]
                     shift = q_num % 4
                     options = options[shift:] + options[:shift]
@@ -1132,11 +1197,16 @@ def generate_flashcards_from_notes(subject, chapter, uploaded_files, topics, cou
 
     notes_corpus = "\n".join(f"[{chap} / {top}] {ln}" for ln, chap, top in lines[:65])
     prompt = (
-        f"Create up to {count} study flashcards for Subject '{subject}' (Chapter: '{chapter or 'All'}') "
-        "STRICTLY from the uploaded notes below. Never include facts not present in the notes.\n"
-        "Return valid JSON: {\"flashcards\": [{\"chapter\": \"...\", \"topic\": \"...\", "
-        "\"front\": \"question or prompt\", \"back\": \"answer from notes\", \"source_quote\": \"exact quote\"}]}\n\n"
-        f"UPLOADED NOTES:\n{notes_corpus[:14000]}"
+        f"Create {count} useful active-recall flashcards for '{subject}', chapter '{chapter or 'All'}', "
+        "strictly from the supplied notes. Cover the breadth of the material without duplicates. "
+        "Use varied prompts: define/explain, distinguish two concepts, list steps, explain why/how, "
+        "complete a process, interpret a stated example, and recall key conditions. Keep each front focused "
+        "on one thing and each back concise but complete; include a tiny example only when the notes provide one. "
+        "Do not make vague cards such as 'what should you remember?' or introduce outside facts. "
+        "Return JSON {\"flashcards\":[{\"chapter\":\"...\",\"topic\":\"...\","
+        "\"front\":\"one clear recall question\",\"back\":\"accurate answer\","
+        "\"source_quote\":\"exact quote from notes\"}]}\n\n"
+        f"SOURCE NOTES:\n{notes_corpus[:22000]}"
     )
 
     gem_res = _call_gemini_json_or_text(prompt, expect_json=True)
@@ -1264,12 +1334,13 @@ def ask_notes_strict(question, uploaded_files):
 
 def generate_daily_plan(context):
     """
-    Generate a balanced daily student plan delegating AI work to ai_agent.py.
+    Legacy free-text daily plan (Gemini -> OpenAI -> basic list). The main planner now lives in
+    planner_engine.py (real time blocks); this stays as a safe text fallback and never returns None.
     """
     prompt = (
         "Create a balanced, realistic daily student study plan based strictly on the context JSON below. "
         "Include academic priorities, scheduled breaks, meals, personal goals, and rest. Return clear plain text.\n\n"
-        f"{json.dumps(context)}"
+        f"{json.dumps(context, default=str)}"
     )
     gem_plan = _call_gemini_json_or_text(prompt, expect_json=False)
     if gem_plan:
@@ -1288,7 +1359,50 @@ def generate_daily_plan(context):
                 return {"plan": txt, "source": "StudySync AI"}
         except Exception as err:
             print("OpenAI daily plan fallback:", err)
-##Improvement much needed
+
+    tasks = context.get("pending_tasks") or []
+    lines = [f"- {t.get('title')} ({t.get('priority')} priority, {t.get('subject')})" for t in tasks]
+    return {"plan": "PRIORITY TASKS\n" + ("\n".join(lines) or "No pending tasks."), "source": "Basic planner"}
+
+
+def generate_coach_note(summary):
+    """
+    Short, warm 2-3 sentence note shown above the day plan. The AI may only COMMENT on the plan;
+    it never changes times (those come from planner_engine.py). Falls back to a local message.
+    `summary` is a small dict: name, mood, study_minutes, classes, next_deadline, streak, schedule (text).
+    """
+    prompt = (
+        "You are StudySync, an upbeat but honest study coach for a college student. Write 2-3 short "
+        "sentences (max 60 words, no lists, at most one emoji) about TODAY'S plan below. Mention the most "
+        "important thing to do first and one small encouragement. Do not invent tasks or times.\n\n"
+        f"{json.dumps(summary, default=str)[:3500]}"
+    )
+    note = _call_gemini_json_or_text(prompt, expect_json=False)
+    if note:
+        return {"note": note.strip(), "source": "Gemini"}
+    client = _get_openai_client()
+    if client:
+        try:
+            resp = client.chat.completions.create(
+                model="gpt-4.1-mini", temperature=0.5,
+                messages=[{"role": "user", "content": prompt}])
+            txt = (resp.choices[0].message.content or "").strip()
+            if txt:
+                return {"note": txt, "source": "OpenAI"}
+        except Exception as err:
+            print("OpenAI coach note fallback:", err)
+
+    name = summary.get("name") or "friend"
+    mins = summary.get("study_minutes", 0)
+    mood = summary.get("mood")
+    if mood == "low":
+        return {"note": f"Easy day, {name}. Just {mins} minutes of study is planned. Do the first block and "
+                        "that already counts as a win. Rest is part of the plan too.", "source": "Local"}
+    first = summary.get("first_target")
+    lead = f"Start with \"{first}\" while your energy is fresh. " if first else ""
+    streak = summary.get("streak", 0)
+    tail = f"Finish today and your {streak + 1}-day streak grows." if streak else "One finished block today starts a streak."
+    return {"note": f"{lead}{mins} focused minutes are planned around your classes. {tail}", "source": "Local"}
 
 
 # -----------------------------
@@ -1302,14 +1416,21 @@ def summarize_text(text, filename="notes"):
     if not text:
         return {"summary": "I couldn't read any text in this file.", "key_points": [], "source": "none"}
     prompt = (
-        "Summarise ONLY the study material below for a student. Return JSON with keys "
-        "'summary' (3-5 sentences) and 'key_points' (5-8 short bullet strings). "
-        "Do not add facts that are not in the text.\n\n"
-        f"FILE: {filename}\n{text[:16000]}"
+        "You are an excellent exam-focused study-note editor. Use ONLY the uploaded material; do not add facts. "
+        "Return JSON with: summary (a clear, detailed overview in 2-4 short paragraphs, not a generic 3-sentence blurb), "
+        "key_points (8-12 specific bullets), chapter_outline (array of objects with heading and concise explanation), "
+        "key_terms (array of term and definition objects using only definitions supported by the source), "
+        "exam_focus (array of likely examinable ideas explicitly emphasized or repeated in the source), "
+        "and revision_questions (5 short self-test questions, no answers). Preserve the source's terminology, "
+        "distinguish definitions from examples, retain important steps/conditions/formulas exactly, and flag unclear "
+        "or missing details rather than guessing. Do not claim something is important unless the source supports it.\n\n"
+        f"FILE: {filename}\nSTUDY MATERIAL:\n{text[:26000]}"
     )
     res = _call_gemini_json_or_text(prompt, expect_json=True)
     if isinstance(res, dict) and res.get("summary"):
-        return {"summary": res["summary"], "key_points": res.get("key_points") or [], "source": "Gemini"}
+        return {"summary": res["summary"], "key_points": res.get("key_points") or [],
+                "chapter_outline": res.get("chapter_outline") or [], "key_terms": res.get("key_terms") or [],
+                "exam_focus": res.get("exam_focus") or [], "revision_questions": res.get("revision_questions") or [], "source": "Gemini"}
     client = _get_openai_client()
     if client:
         try:
@@ -1318,16 +1439,564 @@ def summarize_text(text, filename="notes"):
                 messages=[{"role": "user", "content": prompt}])
             res = json.loads(r.choices[0].message.content)
             if res.get("summary"):
-                return {"summary": res["summary"], "key_points": res.get("key_points") or [], "source": "OpenAI"}
+                return {"summary": res["summary"], "key_points": res.get("key_points") or [],
+                        "chapter_outline": res.get("chapter_outline") or [], "key_terms": res.get("key_terms") or [],
+                        "exam_focus": res.get("exam_focus") or [], "revision_questions": res.get("revision_questions") or [], "source": "OpenAI"}
         except Exception as err:
             print("OpenAI summary fallback:", err)
-    # local extractive summary: rank sentences by keyword frequency
-    sents = [x.strip() for x in re.split(r"(?<=[.!?])\s+|\n+", text) if 25 <= len(x.strip()) <= 260]
+    # Offline structured revision sheet. Preserve section order and use the actual
+    # material beneath each heading instead of returning an arbitrary handful of lines.
+    raw_lines = [re.sub(r"\s+", " ", x).strip() for x in text.splitlines()]
+    raw_lines = [x for x in raw_lines if x]
+    heading_re = re.compile(r"^(?:chapter|unit|module|section|topic|lesson)\b|^[0-9]+[.)]\s+", re.I)
+    heading_indexes = [i for i, line in enumerate(raw_lines)
+                       if len(line) <= 110 and (heading_re.match(line) or (line.isupper() and len(line) >= 4))]
+    outline = []
+    for pos, idx in enumerate(heading_indexes[:18]):
+        stop = heading_indexes[pos + 1] if pos + 1 < len(heading_indexes) else min(len(raw_lines), idx + 18)
+        body = " ".join(raw_lines[idx + 1:stop]).strip()
+        if body:
+            explanation = body[:520]
+            if len(body) > 520:
+                explanation = explanation.rsplit(" ", 1)[0] + "…"
+            outline.append({"heading": raw_lines[idx], "explanation": explanation})
+
+    # Keep useful source paragraphs in their original order; cap only the amount shown.
+    paragraphs = [re.sub(r"\s+", " ", p).strip() for p in re.split(r"\n\s*\n", text) if len(p.strip()) >= 70]
+    if not paragraphs:
+        paragraphs = [" ".join(raw_lines[i:i + 4]) for i in range(0, len(raw_lines), 4) if len(" ".join(raw_lines[i:i + 4])) >= 70]
+    summary_parts = []
+    used_chars = 0
+    for para in paragraphs:
+        if used_chars >= 4200:
+            break
+        piece = para[:1100]
+        if len(para) > 1100:
+            piece = piece.rsplit(" ", 1)[0] + "…"
+        summary_parts.append(piece)
+        used_chars += len(piece)
+        if len(summary_parts) >= 5:
+            break
+
+    # Extract explicitly formatted definitions; never invent missing definitions.
+    key_terms = []
+    seen_terms = set()
+    for line in raw_lines:
+        match = re.match(r"^([A-Za-z][A-Za-z0-9 ()/-]{2,45})\s*[:–-]\s*(.{12,})$", line)
+        if match and match.group(1).lower() not in seen_terms:
+            seen_terms.add(match.group(1).lower())
+            key_terms.append({"term": match.group(1).strip(), "definition": match.group(2).strip()[:360]})
+            if len(key_terms) >= 20:
+                break
+
+    # Choose representative, substantive sentences for revision points.
+    sentences = [x.strip() for x in re.split(r"(?<=[.!?])\s+|\n+", text) if len(x.strip()) >= 35]
     freq = {}
     for w in re.findall(r"[A-Za-z]{4,}", text.lower()):
         if w not in STOPWORDS:
             freq[w] = freq.get(w, 0) + 1
-    ranked = sorted(sents, key=lambda x: -sum(freq.get(w, 0) for w in re.findall(r"[A-Za-z]{4,}", x.lower())) / (len(x) ** 0.5))
-    top = ranked[:6]
-    top.sort(key=sents.index)
-    return {"summary": " ".join(top[:3]) or text[:400], "key_points": top[:6], "source": "Local summariser"}
+    ranked = sorted(sentences, key=lambda x: -sum(freq.get(w, 0) for w in re.findall(r"[A-Za-z]{4,}", x.lower())) / (len(x) ** 0.5))
+    key_points = []
+    for sentence in ranked:
+        if not any(sentence.lower() in existing.lower() or existing.lower() in sentence.lower() for existing in key_points):
+            key_points.append(sentence[:320])
+        if len(key_points) >= 12:
+            break
+    revision_questions = [f"Explain the main ideas covered in {x['heading']}." for x in outline[:5]]
+    revision_questions += [f"Define {x['term']} and explain its significance." for x in key_terms[:max(0, 5-len(revision_questions))]]
+    exam_focus = [line for line in raw_lines if re.search(r"\b(important|key point|advantages|disadvantages|steps|types|features|formula|definition|difference)\b", line, re.I)][:12]
+    return {
+        "summary": "\n\n".join(summary_parts) or text[:1800],
+        "key_points": key_points,
+        "chapter_outline": outline,
+        "key_terms": key_terms,
+        "exam_focus": exam_focus,
+        "revision_questions": revision_questions[:8],
+        "source": "Local structured summariser"
+    }
+
+
+_DAY_ALIASES = {
+    "mo": 0, "mon": 0, "monday": 0,
+    "tu": 1, "tue": 1, "tues": 1, "tuesday": 1,
+    "we": 2, "wed": 2, "wednesday": 2,
+    "th": 3, "thu": 3, "thur": 3, "thurs": 3, "thursday": 3,
+    "fr": 4, "fri": 4, "friday": 4,
+    "sa": 5, "sat": 5, "saturday": 5,
+    "su": 6, "sun": 6, "sunday": 6,
+}
+
+_SKIP_CELLS = {
+    "", "x", "-", "--", "---", "na", "n/a", "none", "free", "break",
+    "lunch", "lunch break", "tea break", "short break", "recess", "holiday",
+}
+
+
+def _parse_day_token(value):
+    clean = re.sub(r"[^a-z]", "", (value or "").strip().lower())
+    if clean in _DAY_ALIASES:
+        return _DAY_ALIASES[clean]
+    first_word = re.sub(r"[^a-z]", "", (value or "").strip().split()[0].lower()) if (value or "").strip() else ""
+    return _DAY_ALIASES.get(first_word)
+
+
+def _to_24h(raw, infer_pm=False):
+    value = re.sub(r"\s+", "", (raw or "").strip().upper()).replace(".", ":")
+    if not value:
+        return None
+    ampm = value[-2:] if value.endswith(("AM", "PM")) else ""
+    core = value[:-2] if ampm else value
+    if not re.fullmatch(r"\d{1,2}(?::\d{2})?", core):
+        return None
+    hh, _, mm = core.partition(":")
+    hour, minute = int(hh), int(mm or 0)
+    if minute < 0 or minute >= 60:
+        return None
+    if ampm == "PM" and hour != 12:
+        hour += 12
+    elif ampm == "AM" and hour == 12:
+        hour = 0
+    elif not ampm and infer_pm and 1 <= hour <= 7:
+        hour += 12
+    if not (0 <= hour <= 23):
+        return None
+    return f"{hour:02d}:{minute:02d}"
+
+
+def _parse_time_range(text):
+    pat = r"(\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)?)\s*(?:-|–|—|to)\s*(\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)?)"
+    m = re.search(pat, text or "", re.IGNORECASE)
+    if not m:
+        return None
+    a_raw, b_raw = m.group(1), m.group(2)
+    # Propagate trailing AM/PM to start if only end specifies it (e.g. "1:00 - 2:00 PM")
+    end_ampm = re.search(r"(AM|PM)\s*$", b_raw, re.I)
+    if end_ampm and not re.search(r"(AM|PM)\s*$", a_raw, re.I):
+        a_hm = _to_24h(a_raw)
+        b_hm = _to_24h(b_raw)
+        if a_hm and b_hm and a_hm >= b_hm:
+            a_raw = f"{a_raw} {end_ampm.group(1)}"
+    start = _to_24h(a_raw, infer_pm=True)
+    end = _to_24h(b_raw, infer_pm=True)
+    if not start or not end or start >= end:
+        return None
+    return start, end
+
+
+def _parse_cell_slot(cell_text):
+    lines = [ln.strip(" *|") for ln in re.split(r"[\r\n]+", cell_text or "") if ln.strip(" *|")]
+    if not lines:
+        return None
+    joined = " ".join(lines)
+    if re.sub(r"\s+", " ", joined.strip().lower()) in _SKIP_CELLS:
+        return None
+    if re.fullmatch(r"(?:lunch|break|recess)(?:\s+break)?", joined.strip(), re.I):
+        return None
+    kind = "Lecture"
+    if re.search(r"\((?:L|Lab|P|Practical)\)|\bLab\b|\bPractical\b", joined, re.I):
+        kind = "Lab"
+    elif re.search(r"\((?:T|Tut|Tutorial)\)|\bTutorial\b", joined, re.I):
+        kind = "Tutorial"
+    elif re.search(r"\bSeminar\b", joined, re.I):
+        kind = "Seminar"
+
+    room = ""
+    if len(lines) > 1:
+        tail = " ".join(lines[1:]).strip()
+        if re.search(r"\b(?:room|rm|lab|hall|block|lt|lh|cr|cl|[a-z]{1,3}-?\d{2,4})\b", tail, re.I) and len(tail) <= 45:
+            room = tail
+    if not room:
+        rm = re.search(r"(?:\(|\[|,|\s-\s)\s*((?:Room|Rm|Hall|Block|LT|LH|CR|Lab)\s*[-:#]?\s*[A-Za-z0-9\-]+)\s*[\)\]]?$", lines[0], re.I)
+        if rm:
+            room = rm.group(1).strip()
+
+    subj = lines[0]
+    subj = re.sub(r"\((?:L|Lab|P|Practical|T|Tut|Tutorial)\)", "", subj, flags=re.I)
+    if room and room in subj:
+        subj = subj.replace(room, "")
+    subj = re.sub(r"\s*[\(\[]\s*[\)\]]\s*", " ", subj)
+    subj = re.sub(r"\s+", " ", subj).strip(" -,:|*")
+    if not subj or subj.lower() in _SKIP_CELLS:
+        return None
+    return {"subject": subj[:100], "kind": kind[:30], "room": room[:60]}
+
+
+def _merge_consecutive_slots(slots):
+    slots.sort(key=lambda s: (s["day"], s["start"], s["end"], s["subject"].lower()))
+    merged = []
+    for s in slots:
+        if (
+            merged
+            and merged[-1]["day"] == s["day"]
+            and merged[-1]["end"] == s["start"]
+            and merged[-1]["subject"].lower() == s["subject"].lower()
+            and merged[-1]["kind"] == s["kind"]
+            and merged[-1]["room"] == s["room"]
+        ):
+            merged[-1]["end"] = s["end"]
+        else:
+            merged.append(dict(s))
+    return merged
+
+
+def _parse_timetable_grid(raw_rows):
+    """Parse a 2D table in columnar (row-per-class), day-row matrix, or day-column matrix layout."""
+    rows = [[re.sub(r"[ \t]+", " ", str(c or "").strip()) for c in r] for r in (raw_rows or [])]
+    rows = [r for r in rows if any(cell for cell in r)]
+    if not rows:
+        return []
+
+    width = max(len(r) for r in rows)
+    rows = [r + [""] * (width - len(r)) for r in rows]
+
+    # 1. Columnar table: Day | Start/Time | End | Subject | Kind | Room
+    for h_idx, h_row in enumerate(rows[:4]):
+        low = [c.lower() for c in h_row]
+        day_col = next((i for i, c in enumerate(low) if re.search(r"\b(day|weekday)\b", c)), None)
+        subj_col = next((i for i, c in enumerate(low) if re.search(r"\b(subject|course|module|class|title)\b", c)), None)
+        if day_col is not None and subj_col is not None:
+            start_col = next((i for i, c in enumerate(low) if re.search(r"\b(start|from|begin)\b", c)), None)
+            end_col = next((i for i, c in enumerate(low) if re.search(r"\b(end|to|finish)\b", c)), None)
+            time_col = next((i for i, c in enumerate(low) if re.search(r"\b(time|slot|timing|hours?)\b", c)), None)
+            kind_col = next((i for i, c in enumerate(low) if re.search(r"\b(kind|type|mode)\b", c)), None)
+            room_col = next((i for i, c in enumerate(low) if re.search(r"\b(room|venue|hall|location)\b", c)), None)
+            out = []
+            for r in rows[h_idx + 1:]:
+                day = _parse_day_token(r[day_col])
+                if day is None:
+                    continue
+                if start_col is not None and end_col is not None:
+                    s_t = _to_24h(r[start_col], infer_pm=True)
+                    e_t = _to_24h(r[end_col], infer_pm=True)
+                    times = (s_t, e_t) if (s_t and e_t and s_t < e_t) else _parse_time_range(f"{r[start_col]}-{r[end_col]}")
+                elif time_col is not None:
+                    times = _parse_time_range(r[time_col])
+                else:
+                    times = next((_parse_time_range(c) for c in r if _parse_time_range(c)), None)
+                if not times:
+                    continue
+                parsed = _parse_cell_slot(r[subj_col])
+                if not parsed:
+                    continue
+                if kind_col is not None and r[kind_col]:
+                    parsed["kind"] = r[kind_col][:30]
+                if room_col is not None and r[room_col]:
+                    parsed["room"] = r[room_col][:60]
+                out.append({"day": day, "start": times[0], "end": times[1], **parsed})
+            if out:
+                return _merge_consecutive_slots(out)
+
+    # 2. Time-rows x Day-columns (e.g. Time | Mon | Tue | Wed | Thu | Fri | Sat)
+    for h_idx, h_row in enumerate(rows[:4]):
+        day_cols = {i: _parse_day_token(c) for i, c in enumerate(h_row) if _parse_day_token(c) is not None}
+        if len(day_cols) >= 3:
+            out = []
+            for r_idx, r in enumerate(rows[h_idx + 1:]):
+                time_col = next((i for i in range(width) if i not in day_cols and _parse_time_range(r[i])), None)
+                times = _parse_time_range(r[time_col]) if time_col is not None else None
+                if not times:
+                    # Fallback: period number in col 0
+                    p_m = re.fullmatch(r"(?:slot|period|p)?\s*([1-9])", r[0].strip(), re.I)
+                    if p_m:
+                        h = 8 + int(p_m.group(1))
+                        times = (f"{h:02d}:00", f"{h + 1:02d}:00")
+                if not times:
+                    continue
+                for col, day in day_cols.items():
+                    parsed = _parse_cell_slot(r[col])
+                    if parsed:
+                        out.append({"day": day, "start": times[0], "end": times[1], **parsed})
+            if out:
+                return _merge_consecutive_slots(out)
+
+    # 3. Day-rows x Time-columns (e.g. Mo | 09:00-10:00 | 10:00-11:00 ...)
+    day_rows = [(idx, _parse_day_token(r[0]), r) for idx, r in enumerate(rows) if _parse_day_token(r[0]) is not None]
+    if day_rows:
+        first_day_idx = day_rows[0][0]
+        col_times = {}
+        for h_row in rows[:max(1, first_day_idx)]:
+            for col in range(1, width):
+                if col not in col_times:
+                    tr = _parse_time_range(h_row[col])
+                    if tr:
+                        col_times[col] = tr
+        if not col_times:
+            for col in range(1, width):
+                h = 8 + col
+                if h < 22:
+                    col_times[col] = (f"{h:02d}:00", f"{h + 1:02d}:00")
+        out = []
+        for _, day, r in day_rows:
+            for col, times in col_times.items():
+                if col >= len(r):
+                    continue
+                parsed = _parse_cell_slot(r[col])
+                if parsed:
+                    out.append({"day": day, "start": times[0], "end": times[1], **parsed})
+        if out:
+            return _merge_consecutive_slots(out)
+
+    return []
+
+
+def _extract_docx_tables(file_path):
+    ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+    tables = []
+    with zipfile.ZipFile(file_path) as zf:
+        if "word/document.xml" not in zf.namelist():
+            return []
+        root = ET.fromstring(zf.read("word/document.xml"))
+    for tbl in root.findall(".//w:tbl", ns):
+        grid = []
+        for tr in tbl.findall("./w:tr", ns):
+            row = []
+            for tc in tr.findall("./w:tc", ns):
+                paras = ["".join(t.text or "" for t in p.findall(".//w:t", ns)).strip() for p in tc.findall(".//w:p", ns)]
+                row.append("\n".join(p for p in paras if p))
+            if any(row):
+                grid.append(row)
+        if grid:
+            tables.append(grid)
+    return tables
+
+
+def _extract_pptx_tables(file_path):
+    ns = {"a": "http://schemas.openxmlformats.org/drawingml/2006/main"}
+    tables = []
+    with zipfile.ZipFile(file_path) as zf:
+        slides = sorted(
+            (n for n in zf.namelist() if re.match(r"ppt/slides/slide\d+\.xml$", n)),
+            key=lambda n: int(re.search(r"(\d+)", n.rsplit("/", 1)[1]).group(1)),
+        )
+        for name in slides:
+            root = ET.fromstring(zf.read(name))
+            for tbl in root.findall(".//a:tbl", ns):
+                grid = []
+                for tr in tbl.findall("./a:tr", ns):
+                    row = []
+                    for tc in tr.findall("./a:tc", ns):
+                        paras = ["".join(t.text or "" for t in p.findall(".//a:t", ns)).strip() for p in tc.findall(".//a:p", ns)]
+                        row.append("\n".join(p for p in paras if p))
+                    if any(row):
+                        grid.append(row)
+                if grid:
+                    tables.append(grid)
+    return tables
+
+
+def _extract_pdf_grids(file_path):
+    grids = []
+    try:
+        import pdfplumber  # optional: use when available
+        with pdfplumber.open(file_path) as pdf:
+            for page in pdf.pages:
+                found = page.extract_tables() or []
+                if not found:
+                    found = page.extract_tables({"vertical_strategy": "text", "horizontal_strategy": "text"}) or []
+                grids.extend(found)
+    except ImportError:
+        pass
+    except Exception as err:
+        print("pdfplumber fallback:", err)
+
+    if PdfReader is not None:
+        reader = PdfReader(file_path)
+        for page in reader.pages:
+            # 1) Spatial coordinate clustering via pypdf visitor_text (works with zero external deps)
+            spans = []
+
+            def _visit(text, cm, tm, font_dict, font_size):
+                cleaned = (text or "").strip()
+                if cleaned:
+                    spans.append((float(tm[4]), float(tm[5]), cleaned))
+
+            try:
+                page.extract_text(visitor_text=_visit)
+            except Exception:
+                spans = []
+
+            if spans:
+                # Cluster into horizontal rows by descending Y coordinate
+                spans.sort(key=lambda s: (-round(s[1], 1), s[0]))
+                y_rows = []
+                for x, y, txt in spans:
+                    if not y_rows or abs(y_rows[-1][0] - y) > 5.0:
+                        y_rows.append([y, [(x, txt)]])
+                    else:
+                        y_rows[-1][1].append((x, txt))
+
+                # Determine column anchor X positions from rows with the most distinct X clusters
+                all_xs = sorted(x for _, items in y_rows for x, _ in items)
+                col_xs = []
+                for x in all_xs:
+                    if not col_xs or x - col_xs[-1] > 28.0:
+                        col_xs.append(x)
+                if len(col_xs) >= 3:
+                    grid = []
+                    for _, items in y_rows:
+                        row = [""] * len(col_xs)
+                        for x, txt in sorted(items, key=lambda it: it[0]):
+                            col = min(range(len(col_xs)), key=lambda i: abs(col_xs[i] - x))
+                            row[col] = (row[col] + " " + txt).strip() if row[col] else txt
+                        if any(row):
+                            grid.append(row)
+                    if grid:
+                        grids.append(grid)
+
+            # 2) Layout-mode text split into columns
+            try:
+                layout_txt = page.extract_text(extraction_mode="layout") or ""
+            except Exception:
+                layout_txt = ""
+            if layout_txt:
+                layout_grid = [re.split(r"\s{2,}", ln.strip()) for ln in layout_txt.splitlines() if ln.strip()]
+                if layout_grid:
+                    grids.append(layout_grid)
+    return grids
+
+
+def extract_timetable_slots(text):
+    """Extract weekly class slots from OCR/text. Returns only rows with valid day and time ranges."""
+    text = (text or "").strip()
+    if not text:
+        return []
+    prompt = (
+        "Extract recurring weekly class timetable entries from the text below. Return JSON only: "
+        "{\"slots\":[{\"day\":\"Monday\",\"start\":\"09:00\",\"end\":\"10:00\","
+        "\"subject\":\"Data Structures\",\"kind\":\"Lecture\",\"room\":\"\"}]}. "
+        "Use 24-hour HH:MM times. Expand a day range only when each day is explicitly indicated. "
+        "Do not treat exam dates, deadlines, breaks, or personal events as recurring classes. "
+        "Do not guess missing subjects or times. Keep the subject name as written.\n\nTIMETABLE:\n" + text[:18000]
+    )
+    result = _call_gemini_json_or_text(prompt, expect_json=True)
+    if not isinstance(result, dict) or not isinstance(result.get("slots"), list):
+        client = _get_openai_client()
+        if client:
+            try:
+                response = client.chat.completions.create(
+                    model="gpt-4.1-mini", response_format={"type": "json_object"}, temperature=0,
+                    messages=[{"role": "user", "content": prompt}])
+                result = json.loads(response.choices[0].message.content)
+            except Exception as err:
+                print("Timetable extraction fallback:", err)
+                result = {}
+    raw_slots = result.get("slots", []) if isinstance(result, dict) else []
+    if not raw_slots:
+        # Try delimited table rows first (pipe, tab, CSV, or multi-space)
+        for sep in (r"\|", r"\t", r",", r"\s{2,}"):
+            grid = [re.split(sep, ln.strip()) for ln in text.splitlines() if ln.strip()]
+            if grid and max(len(r) for r in grid) >= 3:
+                parsed_grid = _parse_timetable_grid(grid)
+                if parsed_grid:
+                    return parsed_grid
+
+        # Offline line-by-line parser: supports "Day | 09:00-10:00 | Subject",
+        # "09:00-10:00 | Day | Subject", and "Monday:\n  09:00-10:00 Subject"
+        day_pat = r"\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tue|Tues|Wed|Thu|Thur|Thurs|Fri|Sat|Sun)\b"
+        time_pat = r"(\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)?)\s*(?:-|–|—|to)\s*(\d{1,2}(?:[:.]\d{2})?\s*(?:AM|PM)?)"
+        current_day = None
+        for line in text.splitlines():
+            clean = line.strip()
+            if not clean:
+                continue
+            standalone_day = _parse_day_token(clean.rstrip(":"))
+            if standalone_day is not None and not re.search(time_pat, clean, re.I):
+                current_day = standalone_day
+                continue
+
+            dm = re.search(day_pat, clean, re.I)
+            tm = re.search(time_pat, clean, re.I)
+            if tm and (dm or current_day is not None):
+                day_val = _parse_day_token(dm.group(1)) if dm else current_day
+                times = _parse_time_range(tm.group(0))
+                if day_val is None or not times:
+                    continue
+                rem = clean
+                if dm:
+                    rem = rem[:dm.start()] + " " + rem[dm.end():]
+                rem = re.sub(time_pat, " ", rem, count=1, flags=re.I)
+                rem = re.sub(r"^[\s|,:-]+|[\s|,:-]+$", "", rem)
+                parts = [p.strip() for p in re.split(r"[|,]", rem) if p.strip()]
+                cell = _parse_cell_slot("\n".join(parts) if parts else rem)
+                if cell:
+                    raw_slots.append({"day": day_val, "start": times[0], "end": times[1], **cell})
+
+    cleaned, seen = [], set()
+    for item in raw_slots:
+        day_raw = item.get("day")
+        day_idx = day_raw if isinstance(day_raw, int) and 0 <= day_raw <= 6 else _parse_day_token(str(day_raw or ""))
+        start, end = str(item.get("start", "")).strip(), str(item.get("end", "")).strip()
+        subject = re.sub(r"\s+", " ", str(item.get("subject", "")).strip())[:100]
+        if day_idx is None or not subject or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", start) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", end) or start >= end:
+            continue
+        key = (day_idx, start, end, subject.lower())
+        if key in seen:
+            continue
+        seen.add(key)
+        cleaned.append({
+            "day": day_idx, "start": start, "end": end, "subject": subject,
+            "kind": str(item.get("kind") or "Lecture")[:30], "room": str(item.get("room") or "")[:60]
+        })
+    return _merge_consecutive_slots(cleaned)
+
+
+def extract_timetable_from_file(file_path, filename):
+    """
+    Unified timetable importer for PDF, CSV/TSV, DOCX, PPTX, TXT/MD, and images.
+    Returns {"slots": [...], "error": "..."}.
+    """
+    ext = os.path.splitext(filename or "")[1].lower()
+    if ext in {".csv", ".tsv"}:
+        with open(file_path, "rb") as fh:
+            raw = fh.read()
+        text = ""
+        for enc in ("utf-8-sig", "utf-8", "latin-1"):
+            try:
+                text = raw.decode(enc)
+                break
+            except UnicodeDecodeError:
+                continue
+        delim = "\t" if ext == ".tsv" else (";" if text.count(";") > text.count(",") else ",")
+        rows = list(csv.reader(io.StringIO(text), delimiter=delim))
+        slots = _parse_timetable_grid(rows) or extract_timetable_slots(text)
+        return {"slots": slots, "error": "" if slots else "Could not find day, time, and subject columns in that CSV/TSV file."}
+
+    if ext == ".docx":
+        for table in _extract_docx_tables(file_path):
+            slots = _parse_timetable_grid(table)
+            if slots:
+                return {"slots": slots, "error": ""}
+        text = _extract_docx_text(file_path)
+        slots = extract_timetable_slots(text)
+        return {"slots": slots, "error": "" if slots else "No timetable table or Day/Time/Subject rows found in that Word document."}
+
+    if ext == ".pptx":
+        for table in _extract_pptx_tables(file_path):
+            slots = _parse_timetable_grid(table)
+            if slots:
+                return {"slots": slots, "error": ""}
+        text = _extract_pptx_text(file_path)
+        slots = extract_timetable_slots(text)
+        return {"slots": slots, "error": "" if slots else "No timetable table or Day/Time/Subject slides found in that PowerPoint."}
+
+    if ext == ".pdf":
+        for grid in _extract_pdf_grids(file_path):
+            slots = _parse_timetable_grid(grid)
+            if slots:
+                return {"slots": slots, "error": ""}
+        text = _extract_pdf_text(file_path)
+        if not text:
+            return {"slots": [], "error": "This PDF appears to be a scanned image with no selectable text. Export it as a text PDF, CSV, or DOCX, or configure GEMINI_API_KEY / OPENAI_API_KEY for OCR."}
+        slots = extract_timetable_slots(text)
+        return {"slots": slots, "error": "" if slots else "Couldn't detect a weekly timetable grid or Day + Time + Subject rows in that PDF."}
+
+    if ext in SUPPORTED_IMAGE_EXTS:
+        text = _extract_image_text(file_path, ext)
+        if not text:
+            return {"slots": [], "error": "Image timetable OCR requires GEMINI_API_KEY or OPENAI_API_KEY in .env. Please upload a PDF, CSV, DOCX, PPTX, or TXT timetable instead."}
+        slots = extract_timetable_slots(text)
+        return {"slots": slots, "error": "" if slots else "Could not read weekly class days and times from that image."}
+
+    text = extract_text_from_upload(file_path, filename).get("extracted_text", "")
+    slots = extract_timetable_slots(text)
+    return {"slots": slots, "error": "" if slots else "Couldn't detect Day, Time range (e.g. 09:00-10:00), and Subject in that file."}

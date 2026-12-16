@@ -435,3 +435,46 @@ button:disabled {
         min-height: 260px;
     }
 }
+
+.music-pill {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 14px 8px 8px;
+    background: var(--paper);
+    border: 1.5px solid var(--ink);
+    border-radius: 40px;
+    box-shadow: 0 10px 24px #00000018;
+    text-align: left;
+}
+.music-btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 50%;
+    border: none;
+    background: var(--coffee);
+    color: #fff;
+    font-size: 16px;
+}
+.music-pill.playing .music-btn {
+    background: var(--ink);
+}
+.music-info strong, .music-info small {
+    display: block;
+}
+.music-info strong {
+    font-size: 13px;
+}
+.music-info small {
+    font-size: 11px;
+    color: var(--muted);
+}
+.music-pill input {
+    width: 68px;
+    accent-color: var(--coffee);
+}

@@ -1,0 +1,48 @@
+{% extends "plus_base.html" %}{% block title %}{{ s.title }}{% endblock %}{% block heading %}{{ '📝' if s.kind == 'quiz' else '🃏' }} {{ s.subject }}{% endblock %}
+{% block body %}
+<p><a href="/study/folder?s={{ s.subject|urlencode }}">← {{ s.subject }} folder</a> · <small class="muted">{{ s.title }} · made {{ s.created_at[:10] }}</small></p>
+<article class="panel" id="player"></article>
+{% if attempts %}<details><summary><b>Past attempts</b></summary>{% for a in attempts %}<div class="pl-card">{{ a.taken_at[:16].replace('T',' ') }} · {{ a.score }}/{{ a.total }} ({{ (a.score / a.total * 100)|round|int }}%)</div>{% endfor %}</details>{% endif %}
+<script>
+const KIND={{ s.kind|tojson }}, SET_ID={{ s.id }}, ITEMS={{ items|tojson }};
+const root=document.getElementById("player");
+const esc=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let i=0, score=0, known=0, order=[...ITEMS.keys()], missed=[];
+function shuffle(a){for(let k=a.length-1;k>0;k--){const j=Math.random()*(k+1)|0;[a[k],a[j]]=[a[j],a[k]]}return a}
+async function save(sc,total){try{const r=await fetch("/api/study/attempt",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({set_id:SET_ID,score:sc,total})});return await r.json()}catch(e){return {}}}
+function bar(){return `<div class="progress-track"><div class="progress-fill" style="width:${i/order.length*100}%"></div></div><small class="muted">${i+1} of ${order.length}</small>`}
+function finish(sc){
+  const total=order.length, pct=Math.round(sc/total*100);
+  const msg=pct>=90?"Outstanding! 🏆":pct>=70?"Nice work! 🎉":pct>=40?"Getting there. Review and retry 💪":"Good start. Every attempt builds memory 🌱";
+  save(sc,total).then(r=>{const b=document.getElementById("best");if(b&&r.best!=null)b.textContent=`Best score: ${r.best}% · attempts: ${r.attempts}`});
+  root.innerHTML=`<h2>${msg}</h2><p class="sx-big">${sc} / ${total} (${pct}%)</p><p class="muted" id="best"></p>
+   ${missed.length?`<h4>Review these</h4>`+missed.map(m=>`<div class="pl-card"><b>${esc(m.question||m.front)}</b><p>✅ ${esc(m.correct_answer||m.back)}</p><small class="muted">${esc(m.source_quote||"")}</small></div>`).join(""):""}
+   <div class="pl-row"><button class="primary-button" onclick="restart(false)">Retry all</button>${missed.length?`<button class="secondary-button" onclick="restart(true)">Retry only missed</button>`:""}</div>`;
+  if(pct>=70&&window.ssConfetti)window.ssConfetti();
+}
+function restart(onlyMissed){order=onlyMissed?order.filter(n=>missed.some(m=>m===ITEMS[n])):[...ITEMS.keys()];shuffle(order);i=0;score=0;known=0;missed=[];kind()}
+function quiz(){
+  if(i>=order.length)return finish(score);
+  const q=ITEMS[order[i]], opts=shuffle([...(q.options||[])]);
+  root.innerHTML=`${bar()}<h3 style="margin:14px 0">${esc(q.question)}</h3>${opts.map((o,n)=>`<button class="pl-opt" data-n="${n}">${esc(o)}</button>`).join("")}<div id="fb"></div>`;
+  root.querySelectorAll(".pl-opt").forEach(btn=>btn.onclick=()=>{
+    const right=btn.textContent===String(q.correct_answer);
+    root.querySelectorAll(".pl-opt").forEach(b=>{b.disabled=true;if(b.textContent===String(q.correct_answer))b.classList.add("ok")});
+    if(right)score++;else{btn.classList.add("bad");missed.push(q)}
+    document.getElementById("fb").innerHTML=`<div class="pl-card"><b>${right?"Correct! ✅":"Not quite ❌"}</b><p class="pl-ans">${esc(q.explanation)}</p><button class="primary-button" id="nx">${i+1>=order.length?"See results":"Next →"}</button></div>`;
+    document.getElementById("nx").onclick=()=>{i++;quiz()};});
+}
+function cards(){
+  if(i>=order.length)return finish(known);
+  const c=ITEMS[order[i]];
+  root.innerHTML=`${bar()}<div class="pl-flip" id="fl"><div class="pl-face">${esc(c.front)}<small>tap to flip</small></div></div><div id="ans"></div>`;
+  document.getElementById("fl").onclick=()=>{
+    document.getElementById("fl").classList.add("back");document.getElementById("fl").innerHTML=`<div class="pl-face">${esc(c.back)}</div>`;
+    document.getElementById("ans").innerHTML=`<div class="pl-row"><button class="secondary-button" id="again">Again 🔁</button><button class="primary-button" id="got">Got it ✅</button></div>`;
+    document.getElementById("again").onclick=()=>{missed.push(c);i++;cards()};
+    document.getElementById("got").onclick=()=>{known++;i++;cards()};};
+}
+function kind(){KIND==="quiz"?quiz():cards()}
+if(!ITEMS.length)root.innerHTML="<div class='empty-state'>This set is empty.</div>";else{shuffle(order);kind()}
+</script>
+{% endblock %}

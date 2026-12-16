@@ -48,6 +48,7 @@
           <small class="muted" id="sx-cafe-next"></small>
         </article>
       </div>
+      <article class="panel"><h3>Study time by subject</h3><div id="sx-subjects"></div></article>
       <article class="panel"><h3>Weekly postcard for family</h3>
         <p class="muted">A short summary you can send to family. You decide what to include.</p>
         <textarea id="sx-postcard" rows="6" readonly></textarea>
@@ -79,6 +80,9 @@
     $("sx-cafe-desc").textContent=LEVELS[L][2];
     $("sx-cafe-bar").style.width=nxt?Math.min(100,(stats.total-LEVELS[L][1])/(nxt[1]-LEVELS[L][1])*100)+"%":"100%";
     $("sx-cafe-next").textContent=nxt?`${nxt[1]-stats.total} more minutes to unlock "${nxt[0]}"`:"Your café is fully decorated!";
+    const subs=(stats.subjects||[]).slice().sort((a,b)=>b.minutes-a.minutes), top=Math.max(1,...subs.map(x=>x.minutes));
+    $("sx-subjects").innerHTML=subs.length?subs.map(x=>`<div class="sx-sub"><span>${esc(x.subject)}</span><div class="progress-track"><div class="progress-fill" style="width:${x.minutes/top*100}%"></div></div><b>${Math.floor(x.minutes/60)}h ${x.minutes%60}m</b></div>`).join("")
+      :'<p class="muted">Add your subjects on the Timetable page to see where your time goes.</p>';
     const wk=stats.week.reduce((a,d)=>a+d.minutes,0), days=stats.week.filter(d=>d.minutes>0).length;
     $("sx-postcard").value=`Hi family!\nThis week I studied for ${Math.floor(wk/60)}h ${wk%60}m across ${days} day${days===1?"":"s"}.\nMy current streak is ${stats.streak} day${stats.streak===1?"":"s"} and my task completion is ${rate}%.\nI'm taking care of rest too. Talk soon!\n- sent from StudySync`;
     const bs=$("sx-dash-balance"); if(bs) bs.textContent=balance()+" / 100";
@@ -153,6 +157,7 @@
     let f=0;(function tick(){x.clearRect(0,0,c.width,c.height);ps.forEach(p=>{p.vy+=.35;p.x+=p.vx;p.y+=p.vy;x.fillStyle=p.c;x.fillRect(p.x,p.y,p.r,p.r*1.6)});
       if(++f<90)requestAnimationFrame(tick);else c.remove()})();
   }
+  window.ssConfetti=()=>{if(!matchMedia("(prefers-reduced-motion: reduce)").matches)confetti()};
   document.addEventListener("click",e=>{
     const b=e.target.closest("button"), a=b&&b.getAttribute("onclick")||"";
     if(/completeTask|completeReminder|updateGoal/.test(a)&&!matchMedia("(prefers-reduced-motion: reduce)").matches){confetti();setTimeout(refresh,700)}

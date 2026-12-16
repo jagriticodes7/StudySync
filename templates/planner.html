@@ -11,8 +11,5 @@
 {% if result %}
 <p>{% for s in result.subjects %}<span class="pl-chip">{{ s }}</span>{% endfor %}
   {% if result.added %}<span class="pl-chip e">+{{ result.added }} deadline task(s) added</span>{% endif %}<small class="muted"> {{ result.engine }}</small></p>
-<div class="pl-weeks">{% for w in result.plan %}
-  <div class="pl-week {{ 'rev' if w.revision }}"><h4>Week {{ w.week }}{{ ' · Revision' if w.revision }}</h4><small>from {{ w.starts }} · ~{{ w.hours|round|int }}h</small>
-  {% for f in w.focus %}<p><span class="pl-chip {{ {'Hard':'h','Medium':'m','Easy':'e'}[f.difficulty] }}">{{ f.subject }}</span><br>{{ f.topic }}</p>
-  {% else %}<p class="muted">Light week 🌿</p>{% endfor %}</div>{% endfor %}</div>
+<article class="panel hype"><h3>Semester set 🎯</h3><p>Deadlines are now in your tasks. Pick one subject and start a 25-minute round.</p><p><a class="primary-button" href="/cafe">Start focusing ☕</a> <a class="secondary-button" href="/study">Play flashcards 🃏</a></p></article>
 {% endif %}{% endblock %}

@@ -1,0 +1,41 @@
+body{background:linear-gradient(120deg,#ffe3ee,#e9e0ff,#dcf3ff,#fff1d6);background-size:300% 300%;animation:flow 18s ease infinite}
+@keyframes flow{50%{background-position:100% 100%}}
+.lofi{position:relative;overflow:hidden;width:min(650px,100%);height:150px;margin:0 auto 18px;border-radius:24px;background:linear-gradient(#1b1650,#6b3fa0 65%,#f08a8a);box-shadow:0 16px 40px #4f35d855;transition:filter 1s}
+.lofi i{position:absolute;display:block}
+.lofi .moon{width:42px;height:42px;border-radius:50%;background:#fff3c4;right:12%;top:20px;box-shadow:0 0 30px #fff3c4;animation:bob 6s ease-in-out infinite}
+.lofi .star{width:3px;height:3px;background:#fff;border-radius:50%;animation:blink 3s infinite}
+.lofi .rain{width:1px;height:16px;background:#cfe4ff88;top:-20px;animation:rain 1.1s linear infinite}
+.lofi .city{bottom:0;background:repeating-linear-gradient(#ffd76a 0 4px,#171238 4px 14px)}
+.cafe-scene{background:linear-gradient(#2a205f,#8a4a9a 70%,#f2a27c);color:#fff;border:0;border-radius:24px;position:relative;overflow:hidden}
+.cafe-scene img{animation:bob 4s ease-in-out infinite}
+.steam{position:absolute;top:28%;width:14px;height:50px;border-radius:50%;background:#fff6;filter:blur(8px);animation:steam 3.5s ease-out infinite}
+.hooks{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:14px 0}
+.hooks b{padding:10px 16px;border-radius:99px;background:#24123f;color:#ffe45c}
+@keyframes bob{50%{transform:translateY(-8px)}}
+@keyframes blink{50%{opacity:.15}}
+@keyframes rain{to{transform:translate(-20px,190px)}}
+@keyframes steam{from{opacity:0;transform:translateY(20px)}40%{opacity:1}to{opacity:0;transform:translate(10px,-60px) scale(1.8)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+/* kawaii video theme */
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap');
+:root{--ink:#5a2a4f;--muted:#8a5b7e;--coffee:#e0569a}
+body,h1,h2,button,.brand{font-family:'Fredoka',sans-serif}
+.yt{position:fixed;left:50%;top:50%;width:max(100vw,178vh);height:max(100vh,56.25vw);transform:translate(-50%,-50%);border:0;z-index:-1;pointer-events:none}
+.screen.active{width:min(760px,94%);margin:10px auto;background:#fff0f7e8;border:3px solid #ffb6d5;border-radius:32px;min-height:70vh}
+.topbar{background:#fff0f7e8}
+button{border-radius:99px;border-color:#e0569a;background:#c93f83}
+.tv{position:fixed;left:12px;bottom:12px;z-index:50;display:flex;gap:8px;flex-wrap:wrap}
+.tv button{padding:10px 16px;font-size:14px}
+
+/* warm barista theme */
+:root{--ink:#4a2c20;--muted:#8a6451;--coffee:#a4603f}
+body{background:#3b261f;animation:none}
+.topbar,.screen.active{background:#fff6eaf8}
+.screen.active{border-color:#c99872}
+button{background:#8a5034;border-color:#8a5034}
+.tv button{background:#8a5034}
+.yt[hidden],.tv button[hidden]{display:none}
+.cafe-scene>:not(canvas){position:relative;z-index:1}
+.scene-caption{background:#fff6eadd;color:var(--ink);padding:6px 14px;border-radius:99px}
+.cafe-scene img{position:absolute!important;right:14px;bottom:8px;width:100px;height:90px}
+.hooks b{background:#4a2c20;color:#ffe2a8}

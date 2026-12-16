@@ -1,0 +1,23 @@
+{% extends "plus_base.html" %}{% block title %}{{ subject }} folder{% endblock %}{% block heading %}📁 {{ subject }}{% endblock %}
+{% block body %}
+<p><a href="/study">← All folders</a></p>
+<article class="panel"><form method="post" action="/study/generate" class="pl-row">
+  <input type="hidden" name="subject" value="{{ subject }}">
+  <select name="kind"><option value="quiz">📝 New quiz</option><option value="flash">🃏 New flashcards</option></select>
+  <input name="chapter" placeholder="Chapter / topic (optional)"><select name="count"><option>5</option><option selected>10</option><option>15</option></select>
+  <button class="primary-button">Make it ✨</button></form></article>
+
+{% macro list(rows, icon) %}{% for r in rows %}
+<div class="pl-card pl-setrow"><a href="/study/set/{{ r.set.id }}"><b>{{ icon }} {{ r.set.title }}</b><br>
+  <small class="muted">{{ r.set.created_at[:10] }} · {{ r.count }} {{ 'questions' if r.set.kind == 'quiz' else 'cards' }}
+  {% if r.st.n %}· {{ r.st.n }} attempt{{ '' if r.st.n == 1 else 's' }} · best {{ r.st.best }}% · last {{ r.st.last }}%{% else %}· not attempted{% endif %}</small></a>
+  <form method="post" action="/study/delete/{{ r.set.id }}" onsubmit="return confirm('Delete this and its history?')"><button class="small-button danger">Delete</button></form></div>
+{% endfor %}{% endmacro %}
+
+<h3 style="margin:20px 0 4px">📝 Quizzes</h3>{{ list(quizzes, '📝') }}{% if not quizzes %}<div class="empty-state">No quizzes yet.</div>{% endif %}
+<h3 style="margin:20px 0 4px">🃏 Flashcard decks</h3>{{ list(decks, '🃏') }}{% if not decks %}<div class="empty-state">No decks yet.</div>{% endif %}
+<h3 style="margin:20px 0 4px">💬 Questions you asked</h3>
+{% for h in asks %}<div class="pl-card"><div class="pl-setrow"><small class="muted">{{ h.created_at[:10] }}</small>
+  <form method="post" action="/buddy/log/delete/{{ h.id }}"><button class="small-button">Remove</button></form></div><h4>{{ h.question }}</h4><p class="pl-ans">{{ h.answer }}</p></div>
+{% else %}<div class="empty-state">Ask the <a href="/buddy">Study Buddy</a> a question with this subject selected and it will be saved here.</div>{% endfor %}
+{% endblock %}

@@ -6,6 +6,7 @@ let remainingSeconds = 25 * 60;
 let timerInterval = null;
 let isRunning = false;
 let completedTask = "";
+let selectedSubject = "";
 
 const scenes = [
     "A little café moment ☕",
@@ -80,24 +81,28 @@ function showReceipt() {
 function startSession() {
 
     const name = document.getElementById("studentName").value.trim();
-    const task = document.getElementById("studyTask").value.trim();
+    const subject = document.getElementById("cafeSubject").value;
+    const note = document.getElementById("studyTask").value.trim();
 
     if (!name) {
         alert("Please enter your name!");
         return;
     }
 
-    if (!task) {
-        alert("Write your study intention first!");
+    if (!subject) {
+        alert("Pick one of your subjects first. Add subjects on the Timetable page if the list is empty.");
         return;
     }
 
-    completedTask = task;
+    try { localStorage.setItem("ss-cafe-name", name); } catch (e) {}
+
+    selectedSubject = subject;
+    completedTask = note || subject + " study";
 
     remainingSeconds = selectedDuration * 60;
 
     document.getElementById("currentTask").textContent =
-        "Working on: " + task;
+        "Studying " + subject + (note ? ": " + note : "");
 
     document.getElementById("mainCup").src =
         "/assets/" + getDrinkImage();
@@ -190,15 +195,40 @@ function toggleTimer() {
 
 // STOP SESSION
 
-function stopSession() {
+async function stopSession() {
 
-    const confirmStop = confirm("Do you want to end this session?");
+    const elapsedMin = Math.floor((selectedDuration * 60 - remainingSeconds) / 60);
+    const keep = elapsedMin >= 5;
+
+    const confirmStop = confirm(
+        keep
+            ? "End this session now? Your " + elapsedMin + " minutes of " + selectedSubject + " will still be saved."
+            : "Do you want to end this session?"
+    );
 
     if (!confirmStop) return;
 
     clearInterval(timerInterval);
     timerInterval = null;
     isRunning = false;
+
+    if (keep) {
+        try {
+            await fetch("/api/session", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name: document.getElementById("studentName").value.trim(),
+                    drink: selectedDrink,
+                    duration: elapsedMin,
+                    subject: selectedSubject,
+                    task: completedTask
+                })
+            });
+        } catch (error) {
+            console.error(error);
+        }
+    }
 
     document.getElementById("timerStatus").textContent =
         "Session stopped.";
@@ -231,17 +261,13 @@ function finishTimer() {
 
 async function completeSession() {
 
-    const task = document.getElementById("completedTask").value.trim();
-
-    if (!task) {
-        alert("Please enter the task you completed.");
-        return;
-    }
+    const task = document.getElementById("completedTask").value.trim() || completedTask;
 
     const data = {
         name: document.getElementById("studentName").value.trim(),
         drink: selectedDrink,
         duration: selectedDuration,
+        subject: selectedSubject,
         task: task
     };
 
@@ -295,6 +321,7 @@ function newSession() {
 
     document.getElementById("studyTask").value = "";
     document.getElementById("completedTask").value = "";
+    document.getElementById("cafeSubject").value = "";
 
     const button = document.getElementById("drinkNext");
     button.disabled = true;
@@ -368,7 +395,7 @@ async function showHistory() {
             entry.className = "history-entry";
 
             const title = document.createElement("strong");
-            title.textContent = session.task;
+            title.textContent = (session.subject ? session.subject + " · " : "") + session.task;
 
             const details = document.createElement("p");
             details.textContent =
@@ -376,7 +403,7 @@ async function showHistory() {
                 session.duration + " minutes";
 
             const date = document.createElement("small");
-            date.textContent = session.completed_at;
+            date.textContent = new Date(session.completed_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
             entry.append(title, details, date);
             historyList.appendChild(entry);
@@ -387,3 +414,26 @@ async function showHistory() {
         historyList.textContent = error.message;
     }
 }
+
+// DEEP LINK FROM THE DAILY PLAN: /cafe?subject=Physics&minutes=45
+(function () {
+    try {
+        const name = localStorage.getItem("ss-cafe-name");
+        if (name) document.getElementById("studentName").value = name;
+    } catch (e) {}
+
+    const params = new URLSearchParams(location.search);
+    const subject = params.get("subject");
+    const minutes = Number(params.get("minutes"));
+    const select = document.getElementById("cafeSubject");
+
+    if (subject && [...select.options].some(o => o.value === subject)) {
+        select.value = subject;
+        if (minutes >= 5 && minutes <= 240) {
+            selectedDuration = minutes;
+            document.querySelectorAll(".size-option").forEach(o =>
+                o.classList.toggle("selected", Number(o.dataset.minutes) === minutes));
+        }
+        showScreen("drinks");
+    }
+})();

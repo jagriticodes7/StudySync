@@ -1,0 +1,29 @@
+{% extends "plus_base.html" %}{% block title %}Quiz & Flashcards{% endblock %}{% block heading %}Quiz &amp; Flashcards{% endblock %}
+{% block body %}
+<article class="panel">
+  <p class="muted">Generate exam-style practice directly from your uploaded CHO, syllabus and notes. Questions include conceptual understanding, application, scenarios and harder reasoning—not just simple definition recall. Flashcards are built for active recall.</p>
+  {% if subjects %}
+  <form method="post" action="/study/generate" class="pl-row">
+    <select name="subject" required>{% for s in subjects %}<option>{{ s }}</option>{% endfor %}</select>
+    <select name="kind"><option value="quiz">📝 Quiz</option><option value="flash">🃏 Flashcards</option></select>
+    <input name="chapter" placeholder="Chapter / topic (optional)">
+    <select name="count"><option>5</option><option>10</option><option selected>15</option><option>20</option><option>30</option></select>
+    <button class="primary-button">Generate from my uploads ✨</button>
+  </form>
+  {% else %}<div class="empty-state">First upload your CHO or notes in <a href="/buddy">AI Study Buddy</a>. Subjects can be added from the timetable or identified from your uploads.</div>{% endif %}
+</article>
+
+{% if folders %}<h3 style="margin:22px 0 4px">My folders</h3>
+<div class="pl-folders">{% for f in folders %}
+  <a class="pl-folder" href="/study/folder?s={{ f.name|urlencode }}"><span class="ic">📁</span><b>{{ f.name }}</b>
+    <small>{{ f.quizzes }} quiz{{ '' if f.quizzes == 1 else 'zes' }} · {{ f.decks }} deck{{ '' if f.decks == 1 else 's' }}</small>
+    {% if f.best is not none %}<span class="pl-chip e">Best quiz {{ f.best }}%</span>{% elif f.quizzes or f.decks %}<span class="pl-chip m">Not attempted yet</span>{% else %}<span class="pl-chip">Empty</span>{% endif %}</a>
+{% endfor %}</div>{% endif %}
+
+{% if recent %}<h3 style="margin:22px 0 4px">Recently made</h3>
+{% for r in recent %}<a class="pl-card pl-link" href="/study/set/{{ r.set.id }}"><b>{{ '📝' if r.set.kind == 'quiz' else '🃏' }} {{ r.set.subject }} · {{ r.set.title }}</b>
+  <small class="muted">{{ r.set.created_at[:10] }}{% if r.st.best is not none %} · best {{ r.st.best }}% in {{ r.st.n }} attempt{{ '' if r.st.n == 1 else 's' }}{% endif %}</small></a>{% endfor %}{% endif %}
+
+{% if asks %}<h3 style="margin:22px 0 4px">Questions you asked lately</h3>
+{% for h in asks %}<div class="pl-card"><small class="muted">{{ h.created_at[:10] }}{% if h.subject %} · {{ h.subject }}{% endif %}</small><h4>{{ h.question }}</h4><p class="pl-ans">{{ h.answer }}</p></div>{% endfor %}{% endif %}
+{% endblock %}

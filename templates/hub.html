@@ -1,0 +1,81 @@
+{% extends "plus_base.html" %}{% block title %}Study Hub{% endblock %}{% block heading %}Study Hub &amp; Scheduler{% endblock %}
+{% block body %}
+<article class="panel"><h3>1. Upload academic planner and timetable</h3>
+  <p class="muted">Import dated evaluations from your Academic Planner and weekly classes from your Timetable ({{ eval_count }} evaluation(s) currently loaded).</p>
+  <form method="post" action="/hub/import" enctype="multipart/form-data" class="pl-row">
+    <label style="flex:1">Academic planner <input type="file" name="planner" accept=".pdf,.docx,.txt" style="width:100%;margin-top:6px"></label>
+    <label style="flex:1">Timetable <input type="file" name="timetable" accept=".pdf,.csv,.tsv,.docx,.pptx,.txt,.md" style="width:100%;margin-top:6px"></label>
+    <button class="primary-button" style="align-self:end">Import</button>
+  </form>
+</article>
+
+<article class="panel"><h3>2. Your study schedule</h3>
+  <p class="muted">Schedules focused prep sessions before upcoming exams/projects around your timetable classes and marks them on your calendar and daily plan.</p>
+  <form method="post" action="/hub/schedule">
+    <div class="pl-row">
+      <label>Hours on a college day <input type="number" name="wd" min="0.5" max="6" step="0.5" value="{{ p.wd }}"></label>
+      <label>Hours on a weekend day <input type="number" name="we" min="0" max="8" step="0.5" value="{{ p.we }}"></label>
+      <label>Session length <select name="block">{% for b in [30,45,60] %}<option value="{{ b }}" {{ 'selected' if p.block|string == b|string }}>{{ b }} min</option>{% endfor %}</select></label>
+    </div>
+    <div class="pl-row">
+      <label>Free from on weekdays <input type="time" name="free" value="{{ p.free }}"></label>
+      <label>Weekend start <input type="time" name="weekend" value="{{ p.weekend }}"></label>
+      <label>Stop by <input type="time" name="sleep" value="{{ p.sleep }}"></label>
+    </div>
+    <div class="pl-row">
+      <label>Rest day <select name="rest"><option value="">None</option>{% for d in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}<option value="{{ loop.index0 }}" {{ 'selected' if p.rest == loop.index0|string }}>{{ d }}</option>{% endfor %}</select></label>
+      <label style="flex:2">Weak subjects <input name="weak" value="{{ p.weak }}" placeholder="e.g. Python, Physics-I"></label>
+      <button class="primary-button" style="align-self:end">Build schedule &amp; mark calendar</button>
+    </div>
+  </form>
+  {% if scheduled %}
+  <div style="margin-top:14px">
+    <div class="pl-setrow"><strong>Upcoming scheduled sessions ({{ scheduled|length }})</strong>
+      <form method="post" action="/hub/schedule/clear" onsubmit="return confirm('Clear scheduled study sessions?')"><button class="small-button danger">Clear schedule</button></form>
+    </div>
+    {% for ev in scheduled[:8] %}<div class="pl-slot"><span><b>{{ ev.start_at[:10] }} {{ ev.start_at[11:16] }}–{{ (ev.end_at or '')[11:16] }}</b> · {{ ev.title }}</span></div>{% endfor %}
+  </div>
+  {% endif %}
+</article>
+
+<article class="panel"><h3>3. Subject folders &amp; study material</h3>
+  <form method="post" action="/hub/folder" enctype="multipart/form-data">
+    <div class="pl-row">
+      <input name="subject" list="subs" placeholder="Subject" required><datalist id="subs">{% for s in subjects %}<option>{{ s }}</option>{% endfor %}</datalist>
+      <input name="chapter" placeholder="Chapter">
+      <input name="topic" placeholder="Topic">
+    </div>
+    <div class="pl-row">
+      <select name="kind"><option value="notes">Study material (used for quizzes)</option><option value="handout">CHO (creates syllabus chapters only)</option></select>
+      <input type="file" name="file">
+      <button class="primary-button">Save</button>
+    </div>
+  </form>
+</article>
+
+{% for subject, folders in tree.items() %}
+<details class="panel" open><summary><b>📁 {{ subject }}</b></summary>
+  {% for key, info in folders.items() %}
+  <div class="pl-card">
+    <div class="pl-setrow">
+      <div><b>{{ key[0] or 'General' }}{% if key[1] %} / {{ key[1] }}{% endif %}</b>
+        <p class="muted" style="margin:4px 0 0">{{ info.files|join(', ') or 'No study material yet' }}</p></div>
+      <form method="post" action="/hub/folder/delete/{{ info.id }}" onsubmit="return confirm('Remove this folder?')"><button class="small-button danger">Remove</button></form>
+    </div>
+    {% if info.files %}
+    <form method="post" action="/study/generate" class="pl-row" style="margin-bottom:0">
+      <input type="hidden" name="subject" value="{{ subject }}">
+      <input type="hidden" name="chapter" value="{{ key[0] }}">
+      <input type="hidden" name="topic" value="{{ key[1] }}">
+      <button class="secondary-button" name="kind" value="quiz">📝 Make quiz</button>
+      <button class="secondary-button" name="kind" value="flash">🃏 Make flashcards</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+  <p style="margin-top:12px"><a href="/study/folder?s={{ subject|urlencode }}">Saved quizzes and flashcards →</a></p>
+</details>
+{% else %}
+<div class="empty-state">No subject folders yet. Add one above to organize notes and generate quizzes.</div>
+{% endfor %}
+{% endblock %}

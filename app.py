@@ -1,7 +1,9 @@
 import os
 import json
+import hmac
+from urllib.parse import urlsplit
 from datetime import datetime, timedelta
-from flask import Flask, render_template, request, jsonify, send_from_directory
+from flask import Flask, render_template, request, jsonify, send_from_directory, Response
 from flask_sqlalchemy import SQLAlchemy
 from dotenv import load_dotenv
 
@@ -17,6 +19,30 @@ app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///" + os.path.join(BASE_DIR, "s
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db = SQLAlchemy(app)
+
+
+# -----------------------------
+# ACCESS PROTECTION
+# -----------------------------
+
+@app.before_request
+def protect():
+    password = os.getenv("APP_PASSWORD", "")
+    if password:
+        auth = request.authorization
+        given = (auth.password or "") if auth else ""
+        if not hmac.compare_digest(given.encode(), password.encode()):
+            return Response("Login required", 401,
+                            {"WWW-Authenticate": 'Basic realm="StudySync"'})
+    elif (request.remote_addr not in ("127.0.0.1", "::1")
+          or urlsplit("//" + request.host).hostname not in ("127.0.0.1", "localhost", "::1")):
+        return Response("Set APP_PASSWORD to use StudySync from another device.", 403)
+
+    # Stop other websites from submitting changes on the student's behalf.
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        origin = request.headers.get("Origin")
+        if origin and urlsplit(origin).netloc != request.host:
+            return Response("Cross-site request blocked", 403)
 
 
 # -----------------------------
@@ -41,6 +67,18 @@ class Event(db.Model):
     start_at = db.Column(db.String(30), nullable=False)
     end_at = db.Column(db.String(30))
     description = db.Column(db.Text, default="")
+    source = db.Column(db.String(60), default="")  # "planner:week" / "planner:rev" for Semester Planner entries
+
+
+@app.before_request
+def drop_past_events():
+    """Delete calendar/schedule entries that ended before today."""
+    if request.endpoint in (None, "static"):
+        return
+    today = datetime.now().strftime("%Y-%m-%d")
+    last_day = db.func.substr(db.func.coalesce(db.func.nullif(Event.end_at, ""), Event.start_at), 1, 10)
+    if Event.query.filter(last_day < today).delete(synchronize_session=False):
+        db.session.commit()
 
 
 class Reminder(db.Model):
@@ -92,6 +130,7 @@ class CafeSession(db.Model):
     drink = db.Column(db.String(50), default="Tea")
     duration = db.Column(db.Integer, default=25)
     task = db.Column(db.String(240), nullable=False)
+    subject = db.Column(db.String(100), default="")
     created_at = db.Column(db.String(30), default=lambda: datetime.now().isoformat())
 
 
@@ -257,9 +296,20 @@ def stats():
     while per_day.get(d.isoformat(), 0) > 0:
         streak += 1
         d -= timedelta(days=1)
+    names = plus["subject_names"]()
+    by_subject = {n: 0 for n in names}
+    other = 0
+    for sess in StudySession.query.all():
+        key = next((n for n in names if n.lower() == (sess.subject or "").lower()), None)
+        if key:
+            by_subject[key] += sess.minutes or 0
+        else:
+            other += sess.minutes or 0
     return jsonify({"week": week, "streak": streak,
                     "today": per_day.get(today.isoformat(), 0),
-                    "total": sum(per_day.values())})
+                    "total": sum(per_day.values()),
+                    "subjects": [{"subject": k, "minutes": v} for k, v in by_subject.items()],
+                    "other_minutes": other})
 
 
 @app.post("/api/tasks")
@@ -312,6 +362,22 @@ def update_task(task_id):
     for field in ["title", "subject", "category", "priority", "due_at", "status"]:
         if field in data:
             setattr(task, field, data[field])
+
+    if not str(task.title or "").strip():
+        db.session.rollback()
+        return jsonify({"error": "Task title is required"}), 400
+
+    # Keep the deadline reminder in step with the task.
+    if {"title", "due_at", "status"} & data.keys():
+        Reminder.query.filter_by(source_type="Task", source_id=task.id).delete()
+        if task.due_at and task.status != "Completed":
+            try:
+                due = datetime.fromisoformat(task.due_at)
+                make_reminder(f"Deadline approaching: {task.title}",
+                              (due - timedelta(hours=24)).isoformat(),
+                              task.category, "Task", task.id)
+            except (TypeError, ValueError):
+                pass
 
     db.session.commit()
     return jsonify(task_dict(task))
@@ -465,19 +531,22 @@ def snooze_reminder(reminder_id):
 # STUDY SESSIONS / PROGRESS
 # -----------------------------
 
+NO_SUBJECT_MSG = "Pick one of your subjects first. Add subjects on the Timetable page."
+
+
 @app.post("/api/sessions")
 def save_session():
     data = request.json or {}
-    minutes = max(0, min(int(data.get("minutes", 0)), 1440))
+    subject = plus["canonical_subject"](data.get("subject"))
+    if not subject:
+        return jsonify({"error": NO_SUBJECT_MSG}), 400
+    try:
+        minutes = max(0, min(int(data.get("minutes", 0)), 1440))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Minutes must be a number."}), 400
 
-    session = StudySession(
-        subject=data.get("subject", "General"),
-        minutes=minutes
-    )
-
-    db.session.add(session)
+    db.session.add(StudySession(subject=subject, minutes=minutes))
     db.session.commit()
-
     return jsonify({"success": True}), 201
 
 
@@ -492,10 +561,15 @@ def create_goal():
     if not data.get("title"):
         return jsonify({"error": "Goal title is required"}), 400
 
+    try:
+        target = max(1, int(data.get("target", 1)))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Target must be a number."}), 400
+
     goal = Goal(
         title=data["title"],
         category=data.get("category", "Personal"),
-        target=max(1, int(data.get("target", 1)))
+        target=target
     )
 
     db.session.add(goal)
@@ -513,7 +587,10 @@ def update_goal(goal_id):
     data = request.json or {}
 
     if "progress" in data:
-        goal.progress = max(0, int(data["progress"]))
+        try:
+            goal.progress = max(0, int(data["progress"]))
+        except (TypeError, ValueError):
+            return jsonify({"error": "Progress must be a number."}), 400
 
     goal.completed = goal.progress >= goal.target
 
@@ -608,105 +685,28 @@ def save_family_settings():
 
 
 # -----------------------------
-# AI STUDY + LIFE PLANNER
-# -----------------------------
-
-@app.post("/api/ai-plan")
-def ai_plan():
-    data = request.json or {}
-
-    tasks = Task.query.filter(
-        Task.status != "Completed"
-    ).all()
-
-    goals = Goal.query.filter_by(completed=False).all()
-
-    preferences = {
-        item.key: item.value
-        for item in Preference.query.all()
-    }
-
-    context = {
-        "pending_tasks": [task_dict(t) for t in tasks],
-        "personal_goals": [goal_dict(g) for g in goals],
-        "preferences": preferences,
-        "available_hours": data.get("available_hours", 4),
-        "other_commitments": data.get("other_commitments", "")
-    }
-
-    api_key = os.getenv("OPENAI_API_KEY")
-
-    if api_key:
-        try:
-            from openai import OpenAI
-
-            client = OpenAI(api_key=api_key)
-
-            response = client.responses.create(
-                model="gpt-4.1-mini",
-                instructions=(
-                    "You are StudySync, a practical student life assistant. "
-                    "Create a balanced, realistic schedule. Include academic "
-                    "work, hobbies, family time, meals, rest and short breaks "
-                    "when appropriate. Prioritise urgent deadlines. Never "
-                    "schedule every minute. Return clear plain text."
-                ),
-                input=json.dumps(context)
-            )
-
-            return jsonify({
-                "plan": response.output_text,
-                "source": "AI"
-            })
-
-        except Exception as error:
-            print("AI error:", error)
-
-    # Fallback when no API key is configured.
-    pending = [
-        f"- {t.title} ({t.priority} priority, {t.subject})"
-        for t in tasks
-    ]
-
-    hobby_list = [
-        f"- {g.title} ({g.category})"
-        for g in goals
-    ]
-
-    plan = "YOUR STUDYSYNC PLAN\n\n"
-
-    plan += "PRIORITY TASKS\n"
-    plan += "\n".join(pending) if pending else "No pending tasks."
-
-    plan += "\n\nPERSONAL GOALS\n"
-    plan += "\n".join(hobby_list) if hobby_list else "Add a personal goal."
-
-    plan += (
-        "\n\nRemember to include breaks, meals, family time "
-        "and free time in your day."
-    )
-
-    return jsonify({"plan": plan, "source": "Basic planner"})
-
-
-# -----------------------------
 # POMODORO CAFE HISTORY
 # -----------------------------
 
 @app.post("/api/session")
 def save_cafe_session():
     data = request.json or {}
-    task = str(data.get("task", "")).strip()
-    if not task:
-        return jsonify({"error": "Please enter the task you completed."}), 400
+    subject = plus["canonical_subject"](data.get("subject"))
+    if not subject:
+        return jsonify({"error": NO_SUBJECT_MSG}), 400
+    try:
+        duration = max(1, min(int(data.get("duration", 25)), 240))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Duration must be a number."}), 400
+    task = str(data.get("task", "")).strip() or f"{subject} study"
     session = CafeSession(
-        name=str(data.get("name", "Student"))[:100],
+        name=str(data.get("name", "Student"))[:100] or "Student",
         drink=str(data.get("drink", "Tea"))[:50],
-        duration=max(1, min(int(data.get("duration", 25)), 240)),
-        task=task[:240]
+        duration=duration, task=task[:240], subject=subject
     )
     db.session.add(session)
-    db.session.add(StudySession(subject=task[:100], minutes=session.duration))
+    # Only the student's own subject is recorded, so study stats stay clean.
+    db.session.add(StudySession(subject=subject, minutes=duration))
     db.session.commit()
     return jsonify({"success": True, "id": session.id}), 201
 
@@ -720,7 +720,9 @@ def cafe_history():
         "drink": item.drink,
         "duration": item.duration,
         "task": item.task,
-        "created_at": item.created_at
+        "subject": item.subject or "",
+        "created_at": item.created_at,
+        "completed_at": item.created_at
     } for item in sessions])
 
 
@@ -729,11 +731,34 @@ def cafe_history():
 # -----------------------------
 
 from plus_routes import init_plus
-plus = init_plus(app, db, Task)
+plus = init_plus(app, db, {
+    "Task": Task, "Event": Event, "Reminder": Reminder, "StudySession": StudySession,
+    "Goal": Goal, "Preference": Preference, "CafeSession": CafeSession,
+})
+
+
+def ensure_columns():
+    """Tiny migration: add columns introduced after a student's database was first created."""
+    from sqlalchemy import inspect, text
+    wanted = {
+        "cafe_session": [("subject", "VARCHAR(100) DEFAULT ''")],
+        "event": [("source", "VARCHAR(60) DEFAULT ''")],
+    }
+    insp = inspect(db.engine)
+    for table, cols in wanted.items():
+        if table not in insp.get_table_names():
+            continue
+        have = {c["name"] for c in insp.get_columns(table)}
+        for name, ddl in cols:
+            if name not in have:
+                db.session.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+    db.session.commit()
+
 
 with app.app_context():
     db.create_all()
+    ensure_columns()
 
 
 if __name__ == "__main__":
-    app.run(debug=True, host="127.0.0.1", port=5000)
+    app.run(debug=os.getenv("FLASK_DEBUG") == "1", host="127.0.0.1", port=5000)

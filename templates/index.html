@@ -40,15 +40,19 @@
                 <span>⌂</span> Overview
             </button>
 
+            <button class="nav-item" data-page="calendar">
+                <span>▦</span> Calendar
+            </button>
             <button class="nav-item" data-page="academic">
                 <span>▤</span> Academic Hub
             </button>
 
+            <a class="nav-item" href="/hub" style="text-decoration:none"><span>📁</span> Study Hub ↗</a>
             <a class="nav-item" href="/planner" style="text-decoration:none"><span>🗓</span> Semester Planner ↗</a>
+            <a class="nav-item" href="/timetable" style="text-decoration:none"><span>🕘</span> Timetable &amp; Subjects ↗</a>
             <a class="nav-item" href="/buddy" style="text-decoration:none"><span>✨</span> AI Study Buddy ↗</a>
-            <button class="nav-item" data-page="calendar">
-                <span>▦</span> Calendar
-            </button>
+            <a class="nav-item" href="/study" style="text-decoration:none"><span>📚</span> Quiz &amp; Flashcards ↗</a>
+            <a class="nav-item" href="/python-lab" style="text-decoration:none"><span>🐍</span> Python Lab ↗</a>
 
             <button class="nav-item" data-page="reminders">
                 <span>◷</span> Reminder Centre
@@ -188,20 +192,28 @@
 
             </div>
 
-            <article class="panel ai-card">
+            <article class="panel ai-card" id="day-planner">
                 <div class="ai-heading">
                     <div class="ai-symbol">✦</div>
                     <div>
-                        <h3>Your StudySync AI</h3>
-                        <p>Your personalised planning assistant</p>
+                        <h3>Your day, planned</h3>
+                        <p>Automatically built from your timetable, uploaded course handout topics, events and deadlines. Refresh it whenever you need.</p>
                     </div>
                 </div>
 
-                <p>Let your AI organise your pending work, personal goals and available time.</p>
+                <div class="plan-controls">
+                    <label>Day<input type="date" id="plan-date"></label>
+                    <label>Study time I have (hours)<input type="number" id="plan-hours" min="0.5" max="10" step="0.5" placeholder="auto"></label>
+                    <div class="plan-mood" id="plan-mood" role="group" aria-label="Energy today">
+                        <button type="button" data-m="low" title="Low energy">😴</button>
+                        <button type="button" data-m="ok" title="Normal">🙂</button>
+                        <button type="button" data-m="great" title="High energy">😄</button>
+                    </div>
+                    <input id="plan-note" placeholder="Anything special? e.g. gym at 6, birthday dinner">
+                    <button class="primary-button" id="generate-plan">✦ Plan my day</button>
+                </div>
 
-                <button class="primary-button" id="generate-plan">✦ Create my plan</button>
-
-                <pre id="ai-output" class="ai-output">Your personalised plan will appear here.</pre>
+                <div id="plan-output" class="plan-output"><p class="muted">Your plan loads automatically. Tick blocks off as you finish them to build your streak.</p></div>
             </article>
 
         </section>
@@ -223,7 +235,11 @@
 
                     <input name="title" placeholder="Task or assignment name" required>
 
-                    <input name="subject" list="pl-subjects" placeholder="Subject"><datalist id="pl-subjects">{% for s in subjects %}<option value="{{ s }}">{% endfor %}</datalist>
+                    <select name="subject" required>
+                        <option value="">{{ "Subject" if subjects else "Add subjects on the Timetable page" }}</option>
+                        {% for s in subjects %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+                        <option value="Personal">Personal (not a subject)</option>
+                    </select>
 
                     <select name="category">
                         <option>Academic</option>
@@ -269,18 +285,20 @@
                 </div>
             </div>
 
-            <article class="panel calendar-panel">
-                <div class="calendar-toolbar">
+            <article class="panel calendar-panel kawaii-cal">
+                <div class="calendar-toolbar kawaii-cal-head">
                     <div>
+                        <span class="kawaii-badge">✨ Monthly Planner</span>
                         <h3 id="calendar-month-title">Calendar</h3>
-                        <p class="muted">Select a date to see what is planned.</p>
+                        <p class="muted">Classes, study sessions, deadlines &amp; cosy reminders in pastel colours. Tap any day! 🌸</p>
                     </div>
                     <div class="calendar-nav">
-                        <button type="button" class="secondary-button" id="calendar-prev" aria-label="Previous month">‹</button>
-                        <button type="button" class="secondary-button" id="calendar-today">Today</button>
-                        <button type="button" class="secondary-button" id="calendar-next" aria-label="Next month">›</button>
+                        <button type="button" class="secondary-button kawaii-nav-btn" id="calendar-prev" aria-label="Previous month">‹</button>
+                        <button type="button" class="secondary-button kawaii-today-btn" id="calendar-today">Today 🌸</button>
+                        <button type="button" class="secondary-button kawaii-nav-btn" id="calendar-next" aria-label="Next month">›</button>
                     </div>
                 </div>
+                <div id="calendar-legend" class="cal-legend"></div>
                 <div id="calendar-grid" class="calendar-grid"></div>
             </article>
 
@@ -293,6 +311,7 @@
 
                     <select name="category">
                         <option>Academic</option>
+                        <option>Exam</option>
                         <option>Personal</option>
                         <option>Family</option>
                         <option>Hobby</option>
@@ -376,6 +395,14 @@
 
             <article class="panel timer-panel">
                 <span class="welcome-tag">FOCUS SESSION</span>
+
+                <label class="focus-subject">Studying
+                    <select id="focus-subject">
+                        <option value="">{{ "Choose a subject" if subjects else "No subjects yet" }}</option>
+                        {% for s in subjects %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+                    </select>
+                </label>
+                {% if not subjects %}<p class="muted center"><a href="/timetable">Add your subjects</a> so study time is recorded properly.</p>{% endif %}
 
                 <div class="timer-circle">
                     <div>
@@ -573,6 +600,16 @@
                         </select>
                     </label>
 
+                    <label>
+                        I wake up at
+                        <input type="time" name="wake_time" value="07:00">
+                    </label>
+
+                    <label>
+                        I go to sleep at
+                        <input type="time" name="sleep_time" value="22:30">
+                    </label>
+
                     <label class="full-width">
                         Interests and hobbies
                         <textarea name="interests" placeholder="Coding, music, reading, art..."></textarea>
@@ -599,14 +636,8 @@
 </div>
 
 <script src="{{ url_for('static', filename='app.js') }}"></script>
-
-<script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js").catch(console.error));
-}
-</script>
-    <script src="{{ url_for('static', filename='features.js') }}"></script>
-    <script src="{{ url_for('static', filename='music.js') }}"></script>
+<script src="{{ url_for('static', filename='features.js') }}"></script>
+<script src="{{ url_for('static', filename='music.js') }}"></script>
 {% include "partials/_call_script.html" %}
 </body>
 </html>

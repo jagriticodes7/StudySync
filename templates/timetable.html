@@ -1,0 +1,46 @@
+{% extends "plus_base.html" %}{% block title %}Timetable{% endblock %}{% block heading %}My timetable &amp; subjects{% endblock %}
+{% block body %}
+<article class="panel"><h3>1. My subjects</h3>
+  <p class="muted">Only these subjects can be used in the Café, focus timer, tasks, quizzes and your daily plan, so all your study data stays clean.</p>
+  <div>{% for s in subs %}<form method="post" action="/subjects/delete/{{ s.id }}" style="display:inline" onsubmit="return confirm('Remove {{ s.name }} and its timetable classes?')"><input type="hidden" name="next" value="/timetable"><span class="pl-chip">{{ s.name }} <button class="pl-x" title="Remove">×</button></span></form>{% else %}<span class="muted">No subjects yet.</span>{% endfor %}</div>
+  <form method="post" action="/subjects/add" class="pl-ask"><input type="hidden" name="next" value="/timetable"><input name="name" placeholder="e.g. Data Structures" required><button class="primary-button">Add subject</button></form>
+</article>
+
+<article class="panel"><h3>2. Upload your timetable</h3>
+  <p class="muted">Upload a timetable PDF, CSV/TSV, DOCX, PPTX, text file, or screenshot/image (image OCR uses Gemini/OpenAI if configured). StudySync reads the days, subjects and timings, adds the classes and creates any missing subjects automatically.</p>
+  <form method="post" action="/timetable/upload" enctype="multipart/form-data">
+    <div class="pl-row">
+      <label class="pl-drop" style="display:block;flex:2"><b>🗓 Choose timetable file</b><small id="tt-file-label">PDF · CSV · DOCX · PPTX · TXT · PNG · JPG</small>
+        <input id="tt-file-input" type="file" name="timetable_file" accept=".pdf,.csv,.tsv,.png,.jpg,.jpeg,.webp,.docx,.pptx,.txt,.md" required style="margin-top:10px" onchange="document.getElementById('tt-file-label').textContent=this.files[0]?this.files[0].name:'PDF · CSV · DOCX · PPTX · TXT · PNG · JPG'"></label>
+      <div style="display:flex;flex-direction:column;justify-content:flex-end;gap:10px">
+        <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" name="replace"> Replace existing classes</label>
+        <button class="primary-button">Read &amp; import timetable ✨</button>
+      </div>
+    </div>
+  </form>
+  <p class="muted">Imported classes are checked for overlaps, added to your calendar automatically, and get a browser reminder 15 minutes before class. Set your term dates below to control how far ahead class reminders are created. Reminders work while StudySync is open.</p>
+</article>
+
+<article class="panel"><h3>3. Add a class manually</h3>
+  {% if subs %}<form method="post" action="/timetable/add" class="pl-row">
+    <select name="day">{% for d in full_days %}<option value="{{ loop.index0 }}">{{ d }}</option>{% endfor %}</select>
+    <select name="subject">{% for s in subs %}<option>{{ s.name }}</option>{% endfor %}</select>
+    <label>From<input type="time" name="start" value="09:00" required></label><label>To<input type="time" name="end" value="10:00" required></label>
+    <select name="kind"><option>Lecture</option><option>Lab</option><option>Tutorial</option><option>Seminar</option></select>
+    <input name="room" placeholder="Room (optional)"><button class="primary-button" style="align-self:end">Add class</button></form>
+  {% else %}<div class="empty-state">Add a subject above first.</div>{% endif %}
+</article>
+
+<article class="panel"><h3>4. Term dates <small class="muted">(optional)</small></h3>
+  <form method="post" action="/timetable/term" class="pl-row"><label>Classes start<input type="date" name="term_start" value="{{ term_start }}"></label>
+  <label>Classes end<input type="date" name="term_end" value="{{ term_end }}"></label><button class="primary-button" style="align-self:end">Save</button></form>
+  <p class="muted">Your classes repeat every week on the calendar and in your daily plan, only between these dates.</p></article>
+
+<div class="pl-setrow" style="margin:22px 0 4px">
+  <h3 style="margin:0">My week</h3>
+  {% if week|selectattr('slots')|list %}<form method="post" action="/timetable/clear" onsubmit="return confirm('Clear all classes from your timetable?')"><button class="small-button danger">Clear timetable</button></form>{% endif %}
+</div>
+<div class="pl-weeks">{% for d in week %}<div class="pl-week"><h4>{{ d.name }}</h4>
+  {% for x in d.slots %}<form method="post" action="/timetable/delete/{{ x.id }}" class="pl-slot"><span><b>{{ x.start }}–{{ x.end }}</b> {{ x.subject }}<br><small class="muted">{{ x.kind }}{% if x.room %} · {{ x.room }}{% endif %}</small></span><button class="pl-x" title="Delete">×</button></form>
+  {% else %}<p class="muted">Free day 🌿</p>{% endfor %}</div>{% endfor %}</div>
+{% endblock %}
