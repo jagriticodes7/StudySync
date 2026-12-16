@@ -2,6 +2,7 @@
 
 A responsive Flask + SQLite student workspace with tasks, deadlines, calendar, reminders, Pomodoro focus sessions, goals, progress, family-sharing preferences, an AI Study Buddy, a Semester Planner and a family call reminder.
 
+<<<<<<< HEAD
 ## Access
 
 Without `APP_PASSWORD` the app only answers on this computer. To host it, set `APP_PASSWORD` (any username), use HTTPS, and set `TZ` to your time zone. It is a single-student app: everyone with the password shares the same data.
@@ -17,6 +18,8 @@ Without `APP_PASSWORD` the app only answers on this computer. To host it, set `A
 - Quiz prompts target conceptual understanding, application, scenario reasoning and harder questions; invalid or unsupported AI questions are rejected. Flashcards use active recall and are saved by subject with attempts and best scores.
 - Fixes: planner deadline tasks now get reminders; Café history dates; `generate_daily_plan` no longer returns nothing without a key; existing databases are upgraded automatically.
 
+=======
+>>>>>>> 28b1e17467ef36e13d810872e6de5a40c2d9e55c
 ## Contents
 
 - [Run locally](#run-locally)
@@ -28,7 +31,10 @@ Without `APP_PASSWORD` the app only answers on this computer. To host it, set `A
   - [4. AI Study Buddy](#4-ai-study-buddy)
   - [5. Semester Planner](#5-semester-planner)
   - [6. Family call reminder](#6-family-call-reminder)
+<<<<<<< HEAD
   - Python Practice Lab: `/python-lab`
+=======
+>>>>>>> 28b1e17467ef36e13d810872e6de5a40c2d9e55c
   - [7. AI daily plan](#7-ai-daily-plan)
   - [8. AI engine fallback chain](#8-ai-engine-fallback-chain)
   - [9. End-to-end semester workflow](#9-end-to-end-semester-workflow)
@@ -81,7 +87,11 @@ flowchart LR
     J --> K
 ```
 
+<<<<<<< HEAD
 1. Open the app. `/api/bootstrap` loads tasks, events, reminders, goals and preferences, and `/api/stats` loads progress. The day planner now generates today's plan automatically from the saved timetable, pending tasks (including topics seeded from a course handout), calendar events and study preferences.
+=======
+1. Open the app. `/api/bootstrap` loads tasks, events, reminders, goals and preferences, and `/api/stats` loads progress.
+>>>>>>> 28b1e17467ef36e13d810872e6de5a40c2d9e55c
 2. Browser reminders and the family call banner are polled while the app is open.
 3. Work through tasks using a Pomodoro or Café focus session.
 4. Review progress, then wrap up.
@@ -122,11 +132,19 @@ flowchart TD
 
 1. **Upload** a PDF, DOCX, PPTX, TXT, MD, CSV, PNG, JPG or WEBP (max 15 MB). Optionally set a subject and mark it **notes** or **handout**.
 2. StudySync extracts the text. Images use Gemini Vision when a Gemini key is set. The raw file is **deleted immediately**; only the extracted text is stored.
+<<<<<<< HEAD
 3. A detailed revision sheet is generated: multi-paragraph overview, key points, chapter outline, key terms, source-supported exam focus and self-test questions. The engine used is shown on the card. Local-only mode uses extractive notes and cannot provide AI-level explanations.
 4. **Ask a question.** The answer is built only from your uploaded files. If nothing relevant is found, the reply is `Not found in your notes.`
 5. **Delete** a source at any time to remove its text from the database.
 
 Scanned PDFs with no text layer need a configured Gemini/OpenAI vision key for OCR. Upload a clear photo of the page if needed. Timetable image extraction also needs a vision-capable provider; plain-text timetable rows have a local parser fallback.
+=======
+3. A summary (3–5 sentences) and 5–8 key points are generated and saved with the file. The engine used is shown on the card.
+4. **Ask a question.** The answer is built only from your uploaded files. If nothing relevant is found, the reply is `Not found in your notes.`
+5. **Delete** a source at any time to remove its text from the database.
+
+Scanned PDFs with no text layer cannot be read. Upload a text-based version or a photo of the page instead.
+>>>>>>> 28b1e17467ef36e13d810872e6de5a40c2d9e55c
 
 ### 5. Semester Planner
 
